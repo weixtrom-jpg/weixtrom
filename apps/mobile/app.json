@@ -5,7 +5,11 @@
     "version": "0.0.1",
     "orientation": "portrait",
     "scheme": "weixtrom",
-    "platforms": ["ios", "android", "web"],
+    "platforms": [
+      "ios",
+      "android",
+      "web"
+    ],
     "ios": {
       "bundleIdentifier": "com.weixtrom.mecanicontrol"
     },
@@ -15,6 +19,10 @@
         "backgroundColor": "#1F3864"
       }
     },
-    "plugins": ["expo-router", "expo-secure-store"]
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-font"
+    ]
   }
 }

@@ -1,54 +1,155 @@
-import { View, Text, StyleSheet, TouchableOpacity, Alert } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../contexts/AuthContext';
+import { useModal } from '../../contexts/ModalContext';
+import { colors, typography, radii, shadows, spacing } from '../../theme/tokens';
+
+const MENU_ITEMS = [
+  { key: 'edit', label: 'Editar perfil', icon: 'create-outline' as const },
+  { key: 'notifications', label: 'Notificaciones', icon: 'notifications-outline' as const },
+  { key: 'help', label: 'Ayuda', icon: 'help-circle-outline' as const },
+  { key: 'logout', label: 'Cerrar sesion', icon: 'log-out-outline' as const },
+];
 
 export default function ProfileTab() {
+  const { showConfirm } = useModal();
   const { user, logout } = useAuth();
 
   const initials = `${user?.firstName?.[0] ?? ''}${user?.lastName?.[0] ?? ''}` || '?';
   const displayName = user ? `${user.firstName} ${user.lastName}` : 'Usuario';
   const displayEmail = user?.email || '';
+  const displayRole = user?.role ? user.role.replace(/_/g, ' ') : '';
 
-  const handleMenuPress = (item: string) => {
-    if (item === 'Cerrar sesion') {
-      Alert.alert('Cerrar sesion', 'Estas seguro de que deseas cerrar sesion?', [
-        { text: 'Cancelar', style: 'cancel' },
-        { text: 'Cerrar sesion', style: 'destructive', onPress: () => logout() },
-      ]);
+  function handleLogout() {
+    showConfirm('Cerrar sesion', 'Estas seguro de que deseas cerrar sesion?', () => logout(), 'Cerrar sesion');
+  }
+
+  function handleMenuPress(item: string) {
+    if (item === 'logout') {
+      handleLogout();
     }
-  };
+  }
+
+  const isLogout = (key: string) => key === 'logout';
 
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
+    <ScrollView style={styles.container} contentContainerStyle={styles.scrollContent}>
+      {/* Avatar section */}
+      <View style={styles.avatarSection}>
         <View style={styles.avatar}>
           <Text style={styles.avatarText}>{initials}</Text>
         </View>
         <Text style={styles.name}>{displayName}</Text>
-        <Text style={styles.email}>{displayEmail}</Text>
+        {displayEmail ? <Text style={styles.email}>{displayEmail}</Text> : null}
+        {displayRole ? <Text style={styles.role}>{displayRole}</Text> : null}
       </View>
 
-      <View style={styles.menu}>
-        {['Editar perfil', 'Notificaciones', 'Ayuda', 'Cerrar sesion'].map((item) => (
-          <TouchableOpacity key={item} style={styles.menuItem} onPress={() => handleMenuPress(item)}>
-            <Text style={[styles.menuText, item === 'Cerrar sesion' && styles.danger]}>
-              {item}
+      {/* Menu card */}
+      <View style={styles.menuCard}>
+        {MENU_ITEMS.map((item, index) => (
+          <TouchableOpacity
+            key={item.key}
+            style={[
+              styles.menuItem,
+              index < MENU_ITEMS.length - 1 && styles.menuItemBorder,
+            ]}
+            onPress={() => handleMenuPress(item.key)}
+          >
+            <Ionicons
+              name={item.icon}
+              size={20}
+              color={isLogout(item.key) ? colors.error : colors.textSecondary}
+              style={styles.menuIcon}
+            />
+            <Text
+              style={[
+                styles.menuText,
+                isLogout(item.key) && styles.menuTextDanger,
+              ]}
+            >
+              {item.label}
             </Text>
+            {!isLogout(item.key) && (
+              <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+            )}
           </TouchableOpacity>
         ))}
       </View>
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F7F8FA' },
-  header: { alignItems: 'center', paddingVertical: 32, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#E2E6ED' },
-  avatar: { width: 64, height: 64, borderRadius: 32, backgroundColor: '#1F3864', alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
-  avatarText: { color: '#fff', fontSize: 20, fontWeight: 'bold' },
-  name: { fontSize: 18, fontWeight: '600', color: '#111827' },
-  email: { fontSize: 14, color: '#6B7280', marginTop: 2 },
-  menu: { marginTop: 16 },
-  menuItem: { backgroundColor: '#fff', paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: '#E2E6ED', minHeight: 44 },
-  menuText: { fontSize: 16, color: '#111827' },
-  danger: { color: '#DC2626' },
+  container: { flex: 1, backgroundColor: colors.bg },
+  scrollContent: { padding: spacing.lg },
+
+  // Avatar section
+  avatarSection: {
+    alignItems: 'center',
+    paddingVertical: 32,
+  },
+  avatar: {
+    width: 64,
+    height: 64,
+    borderRadius: radii.avatar,
+    backgroundColor: colors.navy,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarText: {
+    color: colors.white,
+    fontSize: 24,
+    fontFamily: typography.bold,
+  },
+  name: {
+    fontSize: 20,
+    fontFamily: typography.bold,
+    color: colors.textPrimary,
+    marginTop: spacing.md,
+  },
+  email: {
+    fontSize: 14,
+    fontFamily: typography.regular,
+    color: colors.textSecondary,
+    marginTop: spacing.xs,
+  },
+  role: {
+    fontSize: 14,
+    fontFamily: typography.regular,
+    color: colors.textSecondary,
+    marginTop: 2,
+  },
+
+  // Menu card
+  menuCard: {
+    backgroundColor: colors.white,
+    borderRadius: radii.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    overflow: 'hidden',
+    ...shadows.card,
+  },
+  menuItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 14,
+    paddingHorizontal: spacing.lg,
+    minHeight: 44,
+  },
+  menuItemBorder: {
+    borderBottomWidth: 1,
+    borderBottomColor: colors.borderLight,
+  },
+  menuIcon: {
+    marginRight: spacing.md,
+  },
+  menuText: {
+    flex: 1,
+    fontSize: 14,
+    fontFamily: typography.medium,
+    color: colors.textPrimary,
+  },
+  menuTextDanger: {
+    color: colors.error,
+  },
 });

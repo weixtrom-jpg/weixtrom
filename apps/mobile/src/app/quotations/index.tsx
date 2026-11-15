@@ -11,6 +11,7 @@ import {
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../../lib/api';
+import { colors, typography, radii, shadows, sizes, spacing } from '../../theme/tokens';
 
 // ---- Types ----
 
@@ -41,10 +42,10 @@ interface QuotationsResponse {
 // ---- Helpers ----
 
 const STATUS_CONFIG: Record<string, { label: string; bg: string; color: string }> = {
-  DRAFT: { label: 'Borrador', bg: '#F3F4F6', color: '#6B7280' },
-  SENT: { label: 'Recibida', bg: '#DBEAFE', color: '#1D4ED8' },
-  APPROVED: { label: 'Aprobada', bg: '#DCFCE7', color: '#16A34A' },
-  REJECTED: { label: 'Rechazada', bg: '#FEE2E2', color: '#DC2626' },
+  DRAFT: { label: 'Borrador', bg: colors.badgeGray.bg, color: colors.badgeGray.fg },
+  SENT: { label: 'Recibida', bg: colors.badgeNavy.bg, color: colors.badgeNavy.fg },
+  APPROVED: { label: 'Aprobada', bg: colors.badgeGreen.bg, color: colors.badgeGreen.fg },
+  REJECTED: { label: 'Rechazada', bg: colors.badgeRed.bg, color: colors.badgeRed.fg },
 };
 
 function getStatusConfig(status: string) {
@@ -123,7 +124,7 @@ export default function QuotationsList() {
   if (isLoading) {
     return (
       <View style={styles.centered}>
-        <ActivityIndicator size="large" color="#1F3864" />
+        <ActivityIndicator size="large" color={colors.navy} />
       </View>
     );
   }
@@ -167,8 +168,8 @@ export default function QuotationsList() {
           <RefreshControl
             refreshing={isRefreshing}
             onRefresh={handleRefresh}
-            tintColor="#1F3864"
-            colors={['#1F3864']}
+            tintColor={colors.navy}
+            colors={[colors.navy]}
           />
         }
         onEndReached={handleLoadMore}
@@ -182,29 +183,29 @@ export default function QuotationsList() {
               onPress={() => router.push(`/quotations/${item.id}`)}
             >
               <View style={styles.cardHeader}>
-                <Text style={styles.vehicleLabel}>
-                  {item.vehicle.brand} {item.vehicle.model}
-                </Text>
+                <Text style={styles.totalText}>{formatCOP.format(item.total)}</Text>
                 <View style={[styles.statusBadge, { backgroundColor: statusCfg.bg }]}>
                   <Text style={[styles.statusText, { color: statusCfg.color }]}>
                     {statusCfg.label}
                   </Text>
                 </View>
               </View>
-              <Text style={styles.vehiclePlate}>{item.vehicle.plate}</Text>
+              <Text style={styles.vehicleLabel}>
+                {item.vehicle?.brand} {item.vehicle?.model}
+              </Text>
+              <View style={styles.platePill}>
+                <Text style={styles.platePillText}>{item.vehicle?.plate}</Text>
+              </View>
               <Text style={styles.descriptionText} numberOfLines={2}>
                 {item.description}
               </Text>
-              <View style={styles.cardFooter}>
-                <Text style={styles.totalText}>{formatCOP.format(item.total)}</Text>
-                <Text style={styles.dateText}>{formatDate(item.createdAt)}</Text>
-              </View>
+              <Text style={styles.dateText}>{formatDate(item.createdAt)}</Text>
             </TouchableOpacity>
           );
         }}
         ListFooterComponent={
           isLoadingMore ? (
-            <ActivityIndicator size="small" color="#1F3864" style={styles.loadingMore} />
+            <ActivityIndicator size="small" color={colors.navy} style={styles.loadingMore} />
           ) : null
         }
       />
@@ -215,58 +216,81 @@ export default function QuotationsList() {
 // ---- Styles ----
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F7F8FA' },
+  container: { flex: 1, backgroundColor: colors.bg },
   centered: {
     flex: 1,
-    backgroundColor: '#F7F8FA',
+    backgroundColor: colors.bg,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 32,
   },
-  listContent: { padding: 16, paddingBottom: 32 },
+  listContent: { padding: spacing.lg, paddingBottom: 32 },
 
   card: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    padding: 16,
+    backgroundColor: colors.white,
+    borderRadius: radii.card,
+    padding: 18,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: '#E2E6ED',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 1,
+    borderColor: colors.border,
+    ...shadows.card,
   },
   cardHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 4,
+    marginBottom: spacing.sm,
   },
-  vehicleLabel: { fontSize: 16, fontWeight: '600', color: '#111827', flex: 1, marginRight: 8 },
-  vehiclePlate: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#1F3864',
-    letterSpacing: 0.5,
-    marginBottom: 6,
+  totalText: {
+    fontFamily: typography.monoBold,
+    fontSize: 16,
+    color: colors.navy,
   },
-  descriptionText: { fontSize: 14, color: '#6B7280', marginBottom: 8, lineHeight: 20 },
-  cardFooter: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+  vehicleLabel: {
+    fontFamily: typography.semiBold,
+    fontSize: 15,
+    color: colors.textPrimary,
+    marginBottom: spacing.xs,
   },
-  totalText: { fontSize: 16, fontWeight: '700', color: '#1F3864' },
-  dateText: { fontSize: 12, color: '#9CA3AF' },
+  platePill: {
+    alignSelf: 'flex-start',
+    backgroundColor: colors.navy,
+    borderRadius: radii.pill,
+    paddingHorizontal: 10,
+    height: 26,
+    justifyContent: 'center',
+    marginBottom: spacing.sm,
+  },
+  platePillText: {
+    fontFamily: typography.monoBold,
+    fontSize: 12,
+    color: colors.white,
+    letterSpacing: 1,
+  },
+  descriptionText: {
+    fontFamily: typography.regular,
+    fontSize: 14,
+    color: colors.textSecondary,
+    marginBottom: spacing.sm,
+    lineHeight: 20,
+  },
+  dateText: {
+    fontFamily: typography.mono,
+    fontSize: 12,
+    color: colors.textMuted,
+  },
 
   statusBadge: {
     paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
+    height: 24,
+    borderRadius: radii.pill,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
-  statusText: { fontSize: 11, fontWeight: '600' },
+  statusText: {
+    fontSize: 12,
+    fontFamily: typography.semiBold,
+  },
 
   // Empty state
   emptyContainer: {
@@ -275,20 +299,43 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 32,
   },
-  emptyTitle: { fontSize: 18, fontWeight: '600', color: '#111827', marginTop: 16, marginBottom: 8 },
-  emptyText: { fontSize: 14, color: '#6B7280', textAlign: 'center', marginBottom: 24 },
+  emptyTitle: {
+    fontFamily: typography.semiBold,
+    fontSize: 18,
+    color: colors.textPrimary,
+    marginTop: 16,
+    marginBottom: 8,
+  },
+  emptyText: {
+    fontFamily: typography.regular,
+    fontSize: 14,
+    color: colors.textSecondary,
+    textAlign: 'center',
+    marginBottom: 24,
+  },
 
   // Error
-  errorText: { fontSize: 14, color: '#EF4444', textAlign: 'center', marginTop: 12, marginBottom: 16 },
+  errorText: {
+    fontFamily: typography.regular,
+    fontSize: 14,
+    color: '#EF4444',
+    textAlign: 'center',
+    marginTop: 12,
+    marginBottom: 16,
+  },
   retryButton: {
-    backgroundColor: '#1F3864',
+    backgroundColor: colors.navy,
     paddingHorizontal: 20,
     paddingVertical: 10,
-    borderRadius: 8,
-    minHeight: 44,
+    borderRadius: radii.button,
+    minHeight: sizes.inputHeight,
     justifyContent: 'center',
   },
-  retryButtonText: { color: '#fff', fontWeight: '600', fontSize: 14 },
+  retryButtonText: {
+    color: colors.white,
+    fontFamily: typography.semiBold,
+    fontSize: 14,
+  },
 
   // Loading more
   loadingMore: { paddingVertical: 16 },
