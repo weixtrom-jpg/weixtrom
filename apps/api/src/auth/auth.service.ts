@@ -139,9 +139,10 @@ export class AuthService {
       );
     }
 
-    if (!user.emailVerified) {
-      throw new ForbiddenException('Debes verificar tu correo antes de iniciar sesión');
-    }
+    // TODO: Descomentar cuando SMTP esté configurado
+    // if (!user.emailVerified) {
+    //   throw new ForbiddenException('Debes verificar tu correo antes de iniciar sesión');
+    // }
 
     if (user.status === UserStatus.SUSPENDED) {
       throw new ForbiddenException('Tu cuenta está suspendida. Contacta al administrador.');

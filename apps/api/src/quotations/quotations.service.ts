@@ -129,9 +129,15 @@ export class QuotationsService {
       where: { id },
       include: {
         items: true,
-        diagnosticRequest: { include: { vehicle: true, client: true } },
+        diagnosticRequest: { include: { vehicle: true, client: true, diagnosis: true } },
         workshop: true,
         workOrder: true,
+        supplierQuoteRequests: {
+          include: {
+            responses: { include: { supplier: { select: { id: true, name: true } } } },
+          },
+          orderBy: { createdAt: 'desc' },
+        },
       },
     });
 

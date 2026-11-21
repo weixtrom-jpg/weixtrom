@@ -6,6 +6,7 @@ import {
   Timeline,
   StatusBadge,
   StarRating,
+  PauseReasonModal,
 } from '@/components/ui';
 import { api } from '@/lib/api';
 import { workshopNav } from '@/constants/workshop-nav';
@@ -62,6 +63,9 @@ export function WorkshopOrderDetailPage() {
 
   // Assign technician form
   const [technicianId, setTechnicianId] = useState('');
+
+  // Pause modal
+  const [showPauseModal, setShowPauseModal] = useState(false);
 
   // Add photo form
   const [photoStepId, setPhotoStepId] = useState('');
@@ -268,19 +272,21 @@ export function WorkshopOrderDetailPage() {
                 {order.status === 'IN_PROGRESS' && (
                   <>
                     <button
-                      onClick={() => handleStatusChange('PAUSED')}
+                      onClick={() => setShowPauseModal(true)}
                       disabled={actionLoading}
                       className="h-[46px] px-6 border border-surface-border bg-white text-text-primary font-semibold text-sm rounded-btn hover:bg-surface-muted transition-colors disabled:opacity-50"
                     >
                       Pausar
                     </button>
-                    <button
-                      onClick={() => handleStatusChange('COMPLETED')}
-                      disabled={actionLoading}
-                      className="h-[46px] px-6 bg-brand-orange text-white font-semibold text-sm rounded-btn shadow-[0_1px_2px_rgba(255,107,53,0.4)] hover:brightness-105 active:scale-[0.98] transition-all disabled:opacity-50"
-                    >
-                      {actionLoading ? 'Procesando...' : 'Completar'}
-                    </button>
+                    {order.interventionSteps.length > 0 && order.interventionSteps.every((s) => s.status === 'DONE') && (
+                      <button
+                        onClick={() => handleStatusChange('COMPLETED')}
+                        disabled={actionLoading}
+                        className="h-[46px] px-6 bg-brand-orange text-white font-semibold text-sm rounded-btn shadow-[0_1px_2px_rgba(255,107,53,0.4)] hover:brightness-105 active:scale-[0.98] transition-all disabled:opacity-50"
+                      >
+                        {actionLoading ? 'Procesando...' : 'Completar'}
+                      </button>
+                    )}
                   </>
                 )}
                 {order.status === 'PAUSED' && (
@@ -427,6 +433,15 @@ export function WorkshopOrderDetailPage() {
           )}
         </div>
       )}
+      <PauseReasonModal
+        open={showPauseModal}
+        loading={actionLoading}
+        onConfirm={(reason) => {
+          setShowPauseModal(false);
+          handleStatusChange('PAUSED', reason);
+        }}
+        onCancel={() => setShowPauseModal(false)}
+      />
     </DashboardLayout>
   );
 }
