@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
+import { ToastProvider } from '@/components/ui/Toast';
 import { PrivateRoute } from '@/components/guards/PrivateRoute';
 import { PublicRoute } from '@/components/guards/PublicRoute';
 
@@ -15,20 +16,32 @@ import { ClientDashboard } from '@/pages/client/ClientDashboard';
 import { ClientVehiclesPage } from '@/pages/client/ClientVehiclesPage';
 import { ClientVehicleNewPage } from '@/pages/client/ClientVehicleNewPage';
 import { ClientVehicleDetailPage } from '@/pages/client/ClientVehicleDetailPage';
+import { ClientDiagnosticDetailPage } from '@/pages/client/ClientDiagnosticDetailPage';
+import { ClientServicesPage } from '@/pages/client/ClientServicesPage';
+import { ClientServiceDetailPage } from '@/pages/client/ClientServiceDetailPage';
+import { ClientInvoicesPage } from '@/pages/client/ClientInvoicesPage';
 import { WorkshopDashboard } from '@/pages/workshop/WorkshopDashboard';
 import { WorkshopRequestsPage } from '@/pages/workshop/WorkshopRequestsPage';
 import { WorkshopRequestDetailPage } from '@/pages/workshop/WorkshopRequestDetailPage';
 import { WorkshopQuotationsPage } from '@/pages/workshop/WorkshopQuotationsPage';
 import { WorkshopQuotationNewPage } from '@/pages/workshop/WorkshopQuotationNewPage';
 import { WorkshopQuotationDetailPage } from '@/pages/workshop/WorkshopQuotationDetailPage';
+import { WorkshopOrdersPage } from '@/pages/workshop/WorkshopOrdersPage';
+import { WorkshopOrderDetailPage } from '@/pages/workshop/WorkshopOrderDetailPage';
+import { WorkshopInvoicesPage } from '@/pages/workshop/WorkshopInvoicesPage';
+import { WorkshopTechniciansPage } from '@/pages/workshop/WorkshopTechniciansPage';
+import { WorkshopSupplierRequestsPage } from '@/pages/workshop/WorkshopSupplierRequestsPage';
 import { TechnicianDashboard } from '@/pages/technician/TechnicianDashboard';
+import { TechnicianOrderDetailPage } from '@/pages/technician/TechnicianOrderDetailPage';
 import { SupplierDashboard } from '@/pages/supplier/SupplierDashboard';
 import { SupplierProductsPage } from '@/pages/supplier/SupplierProductsPage';
 import { SupplierQuotesPage } from '@/pages/supplier/SupplierQuotesPage';
 import { AdminDashboard } from '@/pages/admin/AdminDashboard';
 import { AdminUsersPage } from '@/pages/admin/AdminUsersPage';
+import { AdminPlaceholderPage } from '@/pages/admin/AdminPlaceholderPage';
 import { UnauthorizedPage } from '@/pages/UnauthorizedPage';
 import { NotificationsPage } from '@/pages/NotificationsPage';
+import { ProfilePage } from '@/pages/ProfilePage';
 
 const ROLE_HOME: Record<string, string> = {
   CLIENT: '/client',
@@ -52,6 +65,7 @@ function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
+      <ToastProvider>
         <Routes>
           {/* Rutas públicas */}
           <Route path="/login" element={<PublicRoute><LoginPage /></PublicRoute>} />
@@ -80,14 +94,20 @@ function App() {
           <Route path="/client/vehicles/:id" element={
             <PrivateRoute allowedRoles={['CLIENT']}><ClientVehicleDetailPage /></PrivateRoute>
           } />
+          <Route path="/client/diagnostics/:id" element={
+            <PrivateRoute allowedRoles={['CLIENT']}><ClientDiagnosticDetailPage /></PrivateRoute>
+          } />
           <Route path="/client/services" element={
-            <PrivateRoute allowedRoles={['CLIENT']}><Navigate to="/client" replace /></PrivateRoute>
+            <PrivateRoute allowedRoles={['CLIENT']}><ClientServicesPage /></PrivateRoute>
+          } />
+          <Route path="/client/services/:id" element={
+            <PrivateRoute allowedRoles={['CLIENT']}><ClientServiceDetailPage /></PrivateRoute>
           } />
           <Route path="/client/invoices" element={
-            <PrivateRoute allowedRoles={['CLIENT']}><Navigate to="/client" replace /></PrivateRoute>
+            <PrivateRoute allowedRoles={['CLIENT']}><ClientInvoicesPage /></PrivateRoute>
           } />
           <Route path="/client/profile" element={
-            <PrivateRoute allowedRoles={['CLIENT']}><Navigate to="/client" replace /></PrivateRoute>
+            <PrivateRoute allowedRoles={['CLIENT']}><ProfilePage /></PrivateRoute>
           } />
 
           {/* Admin Taller */}
@@ -109,10 +129,31 @@ function App() {
           <Route path="/workshop/quotations/:id" element={
             <PrivateRoute allowedRoles={['WORKSHOP_ADMIN']}><WorkshopQuotationDetailPage /></PrivateRoute>
           } />
+          <Route path="/workshop/supplier-requests" element={
+            <PrivateRoute allowedRoles={['WORKSHOP_ADMIN']}><WorkshopSupplierRequestsPage /></PrivateRoute>
+          } />
+          <Route path="/workshop/orders" element={
+            <PrivateRoute allowedRoles={['WORKSHOP_ADMIN']}><WorkshopOrdersPage /></PrivateRoute>
+          } />
+          <Route path="/workshop/orders/:id" element={
+            <PrivateRoute allowedRoles={['WORKSHOP_ADMIN']}><WorkshopOrderDetailPage /></PrivateRoute>
+          } />
+          <Route path="/workshop/invoices" element={
+            <PrivateRoute allowedRoles={['WORKSHOP_ADMIN']}><WorkshopInvoicesPage /></PrivateRoute>
+          } />
+          <Route path="/workshop/technicians" element={
+            <PrivateRoute allowedRoles={['WORKSHOP_ADMIN']}><WorkshopTechniciansPage /></PrivateRoute>
+          } />
 
           {/* Técnico */}
           <Route path="/technician" element={
             <PrivateRoute allowedRoles={['TECHNICIAN']}><TechnicianDashboard /></PrivateRoute>
+          } />
+          <Route path="/technician/orders/:id" element={
+            <PrivateRoute allowedRoles={['TECHNICIAN']}><TechnicianOrderDetailPage /></PrivateRoute>
+          } />
+          <Route path="/technician/profile" element={
+            <PrivateRoute allowedRoles={['TECHNICIAN']}><ProfilePage /></PrivateRoute>
           } />
 
           {/* Proveedor */}
@@ -133,10 +174,26 @@ function App() {
           <Route path="/admin/users" element={
             <PrivateRoute allowedRoles={['SUPER_ADMIN']}><AdminUsersPage /></PrivateRoute>
           } />
+          <Route path="/admin/workshops" element={
+            <PrivateRoute allowedRoles={['SUPER_ADMIN']}><AdminPlaceholderPage title="Gestion de talleres" description="Aqui podras administrar los talleres registrados, aprobar nuevos y gestionar sus planes." sprint="Sprint 8" /></PrivateRoute>
+          } />
+          <Route path="/admin/suppliers" element={
+            <PrivateRoute allowedRoles={['SUPER_ADMIN']}><AdminPlaceholderPage title="Gestion de proveedores" description="Aqui podras administrar los proveedores registrados y sus catalogos." sprint="Sprint 8" /></PrivateRoute>
+          } />
+          <Route path="/admin/reports" element={
+            <PrivateRoute allowedRoles={['SUPER_ADMIN']}><AdminPlaceholderPage title="Reportes" description="Aqui podras ver estadisticas generales, metricas de uso y reportes del sistema." sprint="Sprint 8" /></PrivateRoute>
+          } />
+          <Route path="/admin/audit" element={
+            <PrivateRoute allowedRoles={['SUPER_ADMIN']}><AdminPlaceholderPage title="Auditoria" description="Aqui podras consultar el log de auditoria con todas las acciones realizadas en el sistema." sprint="Sprint 8" /></PrivateRoute>
+          } />
+          <Route path="/admin/settings" element={
+            <PrivateRoute allowedRoles={['SUPER_ADMIN']}><AdminPlaceholderPage title="Configuracion" description="Aqui podras ajustar la configuracion global del sistema, notificaciones y parametros." sprint="Sprint 8" /></PrivateRoute>
+          } />
 
           {/* 404 */}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+      </ToastProvider>
       </AuthProvider>
     </BrowserRouter>
   );
