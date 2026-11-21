@@ -1,17 +1,9 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { DashboardLayout } from '@/layouts';
-import { Card, Badge, Button } from '@/components/ui';
+import { Card, StatusBadge } from '@/components/ui';
 import { api } from '@/lib/api';
-
-const workshopNav = [
-  { label: 'Panel', href: '/workshop' },
-  { label: 'Solicitudes', href: '/workshop/requests' },
-  { label: 'Cotizaciones', href: '/workshop/quotations' },
-  { label: 'Ordenes', href: '/workshop/orders' },
-  { label: 'Facturas', href: '/workshop/invoices' },
-  { label: 'Tecnicos', href: '/workshop/technicians' },
-];
+import { workshopNav } from '@/constants/workshop-nav';
 
 interface DiagnosticRequest {
   id: string;
@@ -28,13 +20,6 @@ interface PaginatedResponse {
   limit: number;
   totalPages: number;
 }
-
-const STATUS_BADGE: Record<DiagnosticRequest['status'], { label: string; variant: 'info' | 'warning' | 'success' | 'default' }> = {
-  PENDING: { label: 'Pendiente', variant: 'info' },
-  TAKEN: { label: 'Tomada', variant: 'warning' },
-  DIAGNOSED: { label: 'Diagnosticada', variant: 'success' },
-  EXPIRED: { label: 'Expirada', variant: 'default' },
-};
 
 const STATUS_OPTIONS = [
   { value: '', label: 'Todos' },
@@ -86,19 +71,37 @@ export function WorkshopRequestsPage() {
     return new Date(iso).toLocaleDateString('es-CO', { day: '2-digit', month: 'short', year: 'numeric' });
   }
 
+  function getPageNumbers(current: number, total: number): (number | '...')[] {
+    if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+    const pages: (number | '...')[] = [1];
+    if (current > 3) pages.push('...');
+    for (let i = Math.max(2, current - 1); i <= Math.min(total - 1, current + 1); i++) {
+      pages.push(i);
+    }
+    if (current < total - 2) pages.push('...');
+    pages.push(total);
+    return pages;
+  }
+
   return (
     <DashboardLayout roleName="Admin. Taller" navItems={workshopNav}>
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
-        <h1 className="text-xl font-bold text-text-primary">Solicitudes de diagnostico</h1>
-        <select
-          value={statusFilter}
-          onChange={(e) => handleFilterChange(e.target.value)}
-          className="px-3 py-2 min-h-[44px] rounded-btn border border-surface-border text-text-primary text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-orange/50"
-        >
-          {STATUS_OPTIONS.map((opt) => (
-            <option key={opt.value} value={opt.value}>{opt.label}</option>
+        <h1 className="text-[24px] font-bold tracking-tight text-text-primary">Solicitudes de diagnostico</h1>
+        <div className="flex flex-wrap gap-2">
+          {STATUS_OPTIONS.map(opt => (
+            <button
+              key={opt.value}
+              onClick={() => handleFilterChange(opt.value)}
+              className={`h-[34px] px-4 rounded-full border text-[13px] font-semibold transition-all ${
+                statusFilter === opt.value
+                  ? 'bg-brand-navy text-white border-brand-navy'
+                  : 'bg-white text-text-primary border-surface-border hover:bg-surface-muted'
+              }`}
+            >
+              {opt.label}
+            </button>
           ))}
-        </select>
+        </div>
       </div>
 
       {error && (
@@ -116,7 +119,7 @@ export function WorkshopRequestsPage() {
           </div>
         ) : requests.length === 0 ? (
           <div className="text-center py-12 text-text-secondary text-sm">
-            No hay solicitudes{statusFilter ? ` con estado "${STATUS_BADGE[statusFilter as DiagnosticRequest['status']]?.label}"` : ''}. Cuando un cliente solicite un diagnostico, aparecera aqui.
+            No hay solicitudes{statusFilter ? ` con este filtro` : ''}. Cuando un cliente solicite un diagnostico, aparecera aqui.
           </div>
         ) : (
           <>
@@ -124,104 +127,99 @@ export function WorkshopRequestsPage() {
             <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-surface-border bg-surface-muted/50">
-                    <th className="text-left px-4 py-3 font-medium text-text-secondary">Vehiculo</th>
-                    <th className="text-left px-4 py-3 font-medium text-text-secondary">Placa</th>
-                    <th className="text-left px-4 py-3 font-medium text-text-secondary">Descripcion</th>
-                    <th className="text-left px-4 py-3 font-medium text-text-secondary">Estado</th>
-                    <th className="text-left px-4 py-3 font-medium text-text-secondary">Fecha</th>
-                    <th className="text-right px-4 py-3 font-medium text-text-secondary">Accion</th>
+                  <tr className="border-b border-surface-border bg-[#FAFBFC]">
+                    <th className="text-left px-4 py-3 text-[11px] font-semibold text-text-secondary uppercase tracking-wider">Vehiculo</th>
+                    <th className="text-left px-4 py-3 text-[11px] font-semibold text-text-secondary uppercase tracking-wider">Placa</th>
+                    <th className="text-left px-4 py-3 text-[11px] font-semibold text-text-secondary uppercase tracking-wider">Descripcion</th>
+                    <th className="text-left px-4 py-3 text-[11px] font-semibold text-text-secondary uppercase tracking-wider">Estado</th>
+                    <th className="text-left px-4 py-3 text-[11px] font-semibold text-text-secondary uppercase tracking-wider">Fecha</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {requests.map((req) => {
-                    const badge = STATUS_BADGE[req.status];
-                    return (
-                      <tr key={req.id} className="border-b border-surface-border last:border-b-0 hover:bg-surface-muted/30 transition-colors">
-                        <td className="px-4 py-3 text-text-primary font-medium">
-                          {req.vehicle.brand} {req.vehicle.model} {req.vehicle.year}
-                        </td>
-                        <td className="px-4 py-3 text-text-secondary font-mono text-xs">
-                          {req.vehicle.plate}
-                        </td>
-                        <td className="px-4 py-3 text-text-secondary">
-                          {truncate(req.description, 60)}
-                        </td>
-                        <td className="px-4 py-3">
-                          <Badge variant={badge.variant}>{badge.label}</Badge>
-                        </td>
-                        <td className="px-4 py-3 text-text-secondary text-xs">
-                          {formatDate(req.createdAt)}
-                        </td>
-                        <td className="px-4 py-3 text-right">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => navigate(`/workshop/requests/${req.id}`)}
-                          >
-                            Ver
-                          </Button>
-                        </td>
-                      </tr>
-                    );
-                  })}
+                  {requests.map((req) => (
+                    <tr
+                      key={req.id}
+                      className="border-b border-surface-border last:border-b-0 min-h-[46px] hover:bg-[#FAFBFC] transition-colors cursor-pointer"
+                      onClick={() => navigate(`/workshop/requests/${req.id}`)}
+                    >
+                      <td className="px-4 py-3 text-text-primary font-medium">
+                        {req.vehicle.brand} {req.vehicle.model} {req.vehicle.year}
+                      </td>
+                      <td className="px-4 py-3 font-mono text-[13px] text-text-secondary">
+                        {req.vehicle.plate}
+                      </td>
+                      <td className="px-4 py-3 text-text-secondary">
+                        {truncate(req.description, 60)}
+                      </td>
+                      <td className="px-4 py-3">
+                        <StatusBadge status={req.status} />
+                      </td>
+                      <td className="px-4 py-3 font-mono text-text-secondary text-xs">
+                        {formatDate(req.createdAt)}
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
 
             {/* Mobile cards */}
             <div className="md:hidden divide-y divide-surface-border">
-              {requests.map((req) => {
-                const badge = STATUS_BADGE[req.status];
-                return (
-                  <div key={req.id} className="p-4 space-y-2">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <p className="text-sm font-medium text-text-primary">
-                          {req.vehicle.brand} {req.vehicle.model} {req.vehicle.year}
-                        </p>
-                        <p className="text-xs text-text-secondary font-mono">{req.vehicle.plate}</p>
-                      </div>
-                      <Badge variant={badge.variant}>{badge.label}</Badge>
+              {requests.map((req) => (
+                <div
+                  key={req.id}
+                  className="p-4 space-y-2 cursor-pointer hover:bg-[#FAFBFC] transition-colors"
+                  onClick={() => navigate(`/workshop/requests/${req.id}`)}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="text-sm font-medium text-text-primary">
+                        {req.vehicle.brand} {req.vehicle.model} {req.vehicle.year}
+                      </p>
+                      <p className="text-xs text-text-secondary font-mono">{req.vehicle.plate}</p>
                     </div>
-                    <p className="text-sm text-text-secondary">{truncate(req.description, 60)}</p>
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs text-text-secondary">{formatDate(req.createdAt)}</span>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => navigate(`/workshop/requests/${req.id}`)}
-                      >
-                        Ver
-                      </Button>
-                    </div>
+                    <StatusBadge status={req.status} />
                   </div>
-                );
-              })}
+                  <p className="text-sm text-text-secondary">{truncate(req.description, 60)}</p>
+                  <span className="text-xs font-mono text-text-secondary">{formatDate(req.createdAt)}</span>
+                </div>
+              ))}
             </div>
 
             {/* Pagination */}
             {totalPages > 1 && (
-              <div className="flex items-center justify-between px-4 py-3 border-t border-surface-border">
-                <Button
-                  variant="ghost"
-                  size="sm"
+              <div className="flex items-center justify-center gap-1 px-4 py-3 border-t border-surface-border">
+                <button
                   disabled={page <= 1}
                   onClick={() => setPage((p) => p - 1)}
+                  className="w-9 h-9 rounded-btn font-mono text-sm flex items-center justify-center disabled:opacity-40 hover:bg-surface-muted transition-colors"
                 >
-                  Anterior
-                </Button>
-                <span className="text-sm text-text-secondary">
-                  Pagina {page} de {totalPages}
-                </span>
-                <Button
-                  variant="ghost"
-                  size="sm"
+                  &lsaquo;
+                </button>
+                {getPageNumbers(page, totalPages).map((p, i) =>
+                  p === '...' ? (
+                    <span key={`ellipsis-${i}`} className="w-9 h-9 flex items-center justify-center text-text-secondary text-sm">...</span>
+                  ) : (
+                    <button
+                      key={p}
+                      onClick={() => setPage(p)}
+                      className={`w-9 h-9 rounded-btn font-mono text-sm flex items-center justify-center transition-colors ${
+                        page === p
+                          ? 'bg-brand-navy text-white'
+                          : 'hover:bg-surface-muted text-text-primary'
+                      }`}
+                    >
+                      {p}
+                    </button>
+                  )
+                )}
+                <button
                   disabled={page >= totalPages}
                   onClick={() => setPage((p) => p + 1)}
+                  className="w-9 h-9 rounded-btn font-mono text-sm flex items-center justify-center disabled:opacity-40 hover:bg-surface-muted transition-colors"
                 >
-                  Siguiente
-                </Button>
+                  &rsaquo;
+                </button>
               </div>
             )}
           </>
