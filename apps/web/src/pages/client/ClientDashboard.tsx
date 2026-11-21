@@ -112,6 +112,7 @@ export function ClientDashboard() {
   }
 
   async function handleDelete(diagId: string) {
+    if (!window.confirm('¿Seguro que deseas eliminar esta solicitud? Esta acción no se puede deshacer.')) return;
     setDeletingId(diagId);
     setActionError('');
     try {

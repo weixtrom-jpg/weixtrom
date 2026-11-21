@@ -177,14 +177,26 @@ export function DashboardLayout({ children, roleName, navItems }: DashboardLayou
           >
             <NavIcon name="bell" className="w-5 h-5" />
           </Link>
-          <Link
-            to="/profile"
-            className="hidden sm:flex items-center gap-2 text-white/80 hover:text-white transition-colors p-1.5 rounded-lg hover:bg-white/10"
-          >
-            <div className="w-8 h-8 rounded-full bg-brand-orange/80 text-white flex items-center justify-center text-xs font-semibold ring-2 ring-white/20">
-              {initials}
-            </div>
-          </Link>
+          {(() => {
+            const profileItem = navItems.find(n => n.href.includes('profile'));
+            const avatarEl = (
+              <div className="w-8 h-8 rounded-full bg-brand-orange/80 text-white flex items-center justify-center text-xs font-semibold ring-2 ring-white/20">
+                {initials}
+              </div>
+            );
+            return profileItem ? (
+              <Link
+                to={profileItem.href}
+                className="hidden sm:flex items-center gap-2 text-white/80 hover:text-white transition-colors p-1.5 rounded-lg hover:bg-white/10 cursor-pointer"
+              >
+                {avatarEl}
+              </Link>
+            ) : (
+              <div className="hidden sm:flex items-center gap-2 text-white/80 p-1.5">
+                {avatarEl}
+              </div>
+            );
+          })()}
         </div>
       </header>
 
