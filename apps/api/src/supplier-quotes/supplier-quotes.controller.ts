@@ -29,6 +29,13 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 export class SupplierQuotesController {
   constructor(private supplierQuotes: SupplierQuotesService) {}
 
+  @Get('suppliers')
+  @Roles(Role.WORKSHOP_ADMIN)
+  @ApiOperation({ summary: 'Listar proveedores activos para solicitar cotización' })
+  listSuppliers() {
+    return this.supplierQuotes.listActiveSuppliers();
+  }
+
   @Post('requests')
   @Roles(Role.WORKSHOP_ADMIN)
   @HttpCode(HttpStatus.CREATED)

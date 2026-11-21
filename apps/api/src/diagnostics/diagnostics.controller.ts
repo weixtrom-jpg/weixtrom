@@ -3,6 +3,7 @@ import {
   Get,
   Post,
   Patch,
+  Delete,
   Body,
   Param,
   Query,
@@ -17,6 +18,8 @@ import {
   CreateDiagnosticRequestDto,
   DiagnoseDto,
   ListDiagnosticsQueryDto,
+  RespondDiagnosticDto,
+  SelectWorkshopDto,
 } from './dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -61,9 +64,42 @@ export class DiagnosticsController {
     return this.diagnostics.findOne(id, userId, role);
   }
 
+  @Post(':id/respond')
+  @Roles(Role.WORKSHOP_ADMIN)
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({ summary: 'Taller propone fecha para atender solicitud' })
+  respond(
+    @CurrentUser('id') userId: string,
+    @Param('id') id: string,
+    @Body() dto: RespondDiagnosticDto,
+  ) {
+    return this.diagnostics.respond(id, userId, dto);
+  }
+
+  @Post(':id/select-workshop')
+  @Roles(Role.CLIENT)
+  @ApiOperation({ summary: 'Cliente elige un taller de los que respondieron' })
+  selectWorkshop(
+    @CurrentUser('id') userId: string,
+    @Param('id') id: string,
+    @Body() dto: SelectWorkshopDto,
+  ) {
+    return this.diagnostics.selectWorkshop(id, userId, dto);
+  }
+
+  @Patch(':id/arrive')
+  @Roles(Role.CLIENT)
+  @ApiOperation({ summary: 'Cliente confirma llegada al taller' })
+  confirmArrival(
+    @CurrentUser('id') userId: string,
+    @Param('id') id: string,
+  ) {
+    return this.diagnostics.confirmArrival(id, userId);
+  }
+
   @Patch(':id/take')
   @Roles(Role.WORKSHOP_ADMIN)
-  @ApiOperation({ summary: 'Taller toma una solicitud de diagnóstico' })
+  @ApiOperation({ summary: '[Deprecated] Taller toma una solicitud directamente' })
   take(
     @CurrentUser('id') userId: string,
     @Param('id') id: string,
@@ -80,5 +116,27 @@ export class DiagnosticsController {
     @Body() dto: DiagnoseDto,
   ) {
     return this.diagnostics.diagnose(id, userId, dto);
+  }
+
+  @Patch(':id')
+  @Roles(Role.CLIENT)
+  @ApiOperation({ summary: 'Editar solicitud de diagnóstico (solo PENDING)' })
+  update(
+    @CurrentUser('id') userId: string,
+    @Param('id') id: string,
+    @Body() body: { description?: string },
+  ) {
+    return this.diagnostics.update(id, userId, body);
+  }
+
+  @Delete(':id')
+  @Roles(Role.CLIENT)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Eliminar solicitud de diagnóstico (solo PENDING)' })
+  remove(
+    @CurrentUser('id') userId: string,
+    @Param('id') id: string,
+  ) {
+    return this.diagnostics.cancel(id, userId);
   }
 }

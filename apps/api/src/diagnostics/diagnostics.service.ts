@@ -13,6 +13,8 @@ import { AuditService } from '../audit/audit.service';
 import { NotificationService } from '../notifications/notification.service';
 import { CreateDiagnosticRequestDto } from './dto/create-diagnostic-request.dto';
 import { DiagnoseDto } from './dto/diagnose.dto';
+import { RespondDiagnosticDto } from './dto/respond-diagnostic.dto';
+import { SelectWorkshopDto } from './dto/select-workshop.dto';
 
 @Injectable()
 export class DiagnosticsService {
@@ -45,6 +47,9 @@ export class DiagnosticsService {
         vehicleId: dto.vehicleId,
         clientId,
         description: dto.description,
+        serviceCategory: dto.serviceCategory,
+        availabilityText: dto.availabilityText,
+        preferredDate: dto.preferredDate ? new Date(dto.preferredDate) : undefined,
         status: DiagnosticRequestStatus.PENDING,
       },
       include: { vehicle: true },
@@ -120,6 +125,13 @@ export class DiagnosticsService {
         include: {
           vehicle: true,
           diagnosis: true,
+          workshopResponses: {
+            include: {
+              workshop: {
+                select: { id: true, name: true, city: true, averageRating: true },
+              },
+            },
+          },
         },
         orderBy: { createdAt: 'desc' },
         skip: (page - 1) * limit,
@@ -145,7 +157,15 @@ export class DiagnosticsService {
       include: {
         vehicle: true,
         photos: true,
-        diagnosis: true,
+        diagnosis: { include: { parts: true } },
+        workshopResponses: {
+          include: {
+            workshop: {
+              select: { id: true, name: true, city: true, averageRating: true },
+            },
+          },
+          orderBy: { createdAt: 'asc' as const },
+        },
       },
     });
 
@@ -275,6 +295,14 @@ export class DiagnosticsService {
           diagnosticRequestId: requestId,
           findings: dto.findings,
           recommendation: dto.recommendation,
+          ...(dto.parts?.length && {
+            parts: {
+              create: dto.parts.map((p) => ({
+                name: p.name,
+                quantity: p.quantity ?? 1,
+              })),
+            },
+          }),
         },
       }),
       this.prisma.diagnosticRequest.update({
@@ -291,14 +319,217 @@ export class DiagnosticsService {
       action: 'DIAGNOSE_REQUEST',
       entity: 'DiagnosticRequest',
       entityId: requestId,
-      newValue: { findings: dto.findings, recommendation: dto.recommendation },
+      newValue: { findings: dto.findings, recommendation: dto.recommendation, parts: dto.parts },
     });
 
-    // Retornar la solicitud completa con el diagnóstico
     return this.prisma.diagnosticRequest.findUnique({
       where: { id: requestId },
-      include: { vehicle: true, diagnosis: true, photos: true },
+      include: { vehicle: true, diagnosis: { include: { parts: true } }, photos: true },
     });
+  }
+
+  // ─── Taller propone fecha para atender solicitud ────────────
+
+  async respond(requestId: string, workshopAdminId: string, dto: RespondDiagnosticDto) {
+    const workshop = await this.prisma.workshop.findUnique({
+      where: { adminId: workshopAdminId },
+    });
+
+    if (!workshop) {
+      throw new NotFoundException('No tienes un taller asociado');
+    }
+
+    const request = await this.prisma.diagnosticRequest.findUnique({
+      where: { id: requestId },
+    });
+
+    if (!request) {
+      throw new NotFoundException('Solicitud de diagnóstico no encontrada');
+    }
+
+    if (request.status !== DiagnosticRequestStatus.PENDING) {
+      throw new BadRequestException('Solo se puede responder a solicitudes en estado PENDING');
+    }
+
+    const existing = await this.prisma.workshopResponse.findUnique({
+      where: {
+        diagnosticRequestId_workshopId: {
+          diagnosticRequestId: requestId,
+          workshopId: workshop.id,
+        },
+      },
+    });
+
+    if (existing) {
+      throw new ConflictException('Tu taller ya respondió a esta solicitud');
+    }
+
+    const response = await this.prisma.workshopResponse.create({
+      data: {
+        diagnosticRequestId: requestId,
+        workshopId: workshop.id,
+        proposedDate: new Date(dto.proposedDate),
+        proposedTime: dto.proposedTime,
+        comment: dto.comment,
+      },
+      include: {
+        workshop: {
+          select: { id: true, name: true, city: true, averageRating: true },
+        },
+      },
+    });
+
+    await this.audit.log({
+      userId: workshopAdminId,
+      action: 'RESPOND_DIAGNOSTIC_REQUEST',
+      entity: 'WorkshopResponse',
+      entityId: response.id,
+      newValue: { workshopId: workshop.id, proposedDate: dto.proposedDate },
+    });
+
+    this.notifications.createInAppNotification({
+      userId: request.clientId,
+      title: 'Un taller respondió a tu solicitud',
+      body: `${workshop.name} ha propuesto atenderte. Revisa las propuestas.`,
+      type: 'DIAGNOSTIC_RESPONSE',
+      entityId: requestId,
+    }).catch(() => {});
+
+    return response;
+  }
+
+  // ─── Cliente elige un taller ────────────
+
+  async selectWorkshop(requestId: string, clientId: string, dto: SelectWorkshopDto) {
+    const request = await this.prisma.diagnosticRequest.findUnique({
+      where: { id: requestId },
+    });
+
+    if (!request) {
+      throw new NotFoundException('Solicitud de diagnóstico no encontrada');
+    }
+
+    if (request.clientId !== clientId) {
+      throw new ForbiddenException('No tienes acceso a esta solicitud');
+    }
+
+    if (request.status !== DiagnosticRequestStatus.PENDING) {
+      throw new ConflictException('Esta solicitud ya fue tomada o no está disponible');
+    }
+
+    const workshopResponse = await this.prisma.workshopResponse.findUnique({
+      where: { id: dto.workshopResponseId },
+    });
+
+    if (!workshopResponse || workshopResponse.diagnosticRequestId !== requestId) {
+      throw new BadRequestException('La respuesta seleccionada no pertenece a esta solicitud');
+    }
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      await tx.workshopResponse.update({
+        where: { id: dto.workshopResponseId },
+        data: { isSelected: true },
+      });
+
+      return tx.diagnosticRequest.update({
+        where: { id: requestId },
+        data: {
+          workshopId: workshopResponse.workshopId,
+          status: DiagnosticRequestStatus.TAKEN,
+          takenAt: new Date(),
+        },
+        include: {
+          vehicle: true,
+          workshop: true,
+          workshopResponses: {
+            include: {
+              workshop: {
+                select: { id: true, name: true, city: true, averageRating: true },
+              },
+            },
+          },
+        },
+      });
+    });
+
+    await this.audit.log({
+      userId: clientId,
+      action: 'SELECT_WORKSHOP',
+      entity: 'DiagnosticRequest',
+      entityId: requestId,
+      newValue: { workshopId: workshopResponse.workshopId, workshopResponseId: dto.workshopResponseId },
+    });
+
+    const selectedWorkshop = await this.prisma.workshop.findUnique({ where: { id: workshopResponse.workshopId } });
+    if (selectedWorkshop?.adminId) {
+      this.notifications.createInAppNotification({
+        userId: selectedWorkshop.adminId,
+        title: 'Un cliente te ha seleccionado',
+        body: 'Has sido elegido para atender una solicitud de diagnóstico.',
+        type: 'WORKSHOP_SELECTED',
+        entityId: requestId,
+      }).catch(() => {});
+    }
+
+    return updated;
+  }
+
+  // ─── Cliente confirma llegada al taller ────────────
+
+  async confirmArrival(requestId: string, clientId: string) {
+    const request = await this.prisma.diagnosticRequest.findUnique({
+      where: { id: requestId },
+    });
+
+    if (!request) {
+      throw new NotFoundException('Solicitud de diagnóstico no encontrada');
+    }
+
+    if (request.clientId !== clientId) {
+      throw new ForbiddenException('No tienes acceso a esta solicitud');
+    }
+
+    if (request.status !== DiagnosticRequestStatus.TAKEN) {
+      throw new BadRequestException('Solo se puede confirmar llegada en solicitudes con estado TAKEN');
+    }
+
+    if (request.clientArrived) {
+      throw new ConflictException('Ya se confirmó la llegada anteriormente');
+    }
+
+    const updated = await this.prisma.diagnosticRequest.update({
+      where: { id: requestId },
+      data: {
+        clientArrived: true,
+        arrivedAt: new Date(),
+      },
+      include: { vehicle: true, workshop: true },
+    });
+
+    await this.audit.log({
+      userId: clientId,
+      action: 'CONFIRM_ARRIVAL',
+      entity: 'DiagnosticRequest',
+      entityId: requestId,
+      newValue: { clientArrived: true },
+    });
+
+    if (request.workshopId) {
+      const workshop = await this.prisma.workshop.findUnique({
+        where: { id: request.workshopId },
+      });
+      if (workshop?.adminId) {
+        this.notifications.createInAppNotification({
+          userId: workshop.adminId,
+          title: 'El cliente ha llegado',
+          body: 'El cliente confirmó su llegada al taller.',
+          type: 'CLIENT_ARRIVED',
+          entityId: requestId,
+        }).catch(() => {});
+      }
+    }
+
+    return updated;
   }
 
   // ─── WX-045: Notificar talleres verificados y activos ────────────
@@ -370,5 +601,36 @@ export class DiagnosticsService {
         this.logger.error(`WX-048: Error al reenviar notificación para solicitud ${request.id}`, error);
       }
     }
+  }
+
+  // ─── Editar solicitud (solo PENDING, solo el dueño) ────────────
+
+  async update(requestId: string, clientId: string, dto: { description?: string }) {
+    const request = await this.prisma.diagnosticRequest.findUnique({ where: { id: requestId } });
+    if (!request) throw new NotFoundException('Solicitud no encontrada');
+    if (request.clientId !== clientId) throw new ForbiddenException('No tienes acceso a esta solicitud');
+    if (request.status !== DiagnosticRequestStatus.PENDING) {
+      throw new ConflictException('Solo se pueden editar solicitudes pendientes');
+    }
+
+    return this.prisma.diagnosticRequest.update({
+      where: { id: requestId },
+      data: { description: dto.description },
+      include: { vehicle: true },
+    });
+  }
+
+  // ─── Cancelar/eliminar solicitud (solo PENDING, solo el dueño) ────────────
+
+  async cancel(requestId: string, clientId: string) {
+    const request = await this.prisma.diagnosticRequest.findUnique({ where: { id: requestId } });
+    if (!request) throw new NotFoundException('Solicitud no encontrada');
+    if (request.clientId !== clientId) throw new ForbiddenException('No tienes acceso a esta solicitud');
+    if (request.status !== DiagnosticRequestStatus.PENDING) {
+      throw new ConflictException('Solo se pueden cancelar solicitudes pendientes');
+    }
+
+    await this.prisma.diagnosticRequest.delete({ where: { id: requestId } });
+    return { message: 'Solicitud eliminada' };
   }
 }

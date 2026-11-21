@@ -6,6 +6,7 @@ import {
   Button,
   Timeline,
   StatusBadge,
+  PauseReasonModal,
 } from '@/components/ui';
 import { api } from '@/lib/api';
 
@@ -57,6 +58,8 @@ export function TechnicianOrderDetailPage() {
   const [actionLoading, setActionLoading] = useState(false);
   const [actionError, setActionError] = useState('');
 
+  const [showPauseModal, setShowPauseModal] = useState(false);
+
   const [photoStepId, setPhotoStepId] = useState('');
   const [photoUrl, setPhotoUrl] = useState('');
   const [photoCaption, setPhotoCaption] = useState('');
@@ -95,6 +98,11 @@ export function TechnicianOrderDetailPage() {
   function handleUpdateStep(stepId: string, status: StepStatus) {
     if (!id) return;
     handleAction(() => api.patch(`/work-orders/${id}/steps/${stepId}`, { status }));
+  }
+
+  function handleStatusChange(newStatus: WorkOrderStatus, notes?: string) {
+    if (!id) return;
+    handleAction(() => api.patch(`/work-orders/${id}/status`, { status: newStatus, ...(notes && { notes }) }));
   }
 
   async function handleAddPhoto(e: React.FormEvent) {
@@ -180,6 +188,50 @@ export function TechnicianOrderDetailPage() {
               </Card>
             )}
 
+            {/* Status actions */}
+            {(['ASSIGNED', 'IN_PROGRESS', 'PAUSED'] as WorkOrderStatus[]).includes(order.status) && (
+              <Card>
+                <h2 className="font-semibold text-text-primary mb-4">Acciones</h2>
+                <div className="flex flex-wrap gap-3">
+                  {order.status === 'ASSIGNED' && (
+                    <Button
+                      onClick={() => handleStatusChange('IN_PROGRESS')}
+                      loading={actionLoading}
+                    >
+                      Iniciar trabajo
+                    </Button>
+                  )}
+                  {order.status === 'IN_PROGRESS' && (
+                    <>
+                      <Button
+                        variant="outline"
+                        onClick={() => setShowPauseModal(true)}
+                        disabled={actionLoading}
+                      >
+                        Pausar
+                      </Button>
+                      {order.interventionSteps.length > 0 && order.interventionSteps.every((s) => s.status === 'DONE') && (
+                        <Button
+                          onClick={() => handleStatusChange('COMPLETED')}
+                          loading={actionLoading}
+                        >
+                          Completar orden
+                        </Button>
+                      )}
+                    </>
+                  )}
+                  {order.status === 'PAUSED' && (
+                    <Button
+                      onClick={() => handleStatusChange('IN_PROGRESS')}
+                      loading={actionLoading}
+                    >
+                      Reanudar
+                    </Button>
+                  )}
+                </div>
+              </Card>
+            )}
+
             {/* Timeline */}
             {timelineSteps.length > 0 && (
               <Card>
@@ -258,7 +310,15 @@ export function TechnicianOrderDetailPage() {
             )}
           </div>
         )}
+        <PauseReasonModal
+          open={showPauseModal}
+          loading={actionLoading}
+          onConfirm={(reason) => {
+            setShowPauseModal(false);
+            handleStatusChange('PAUSED', reason);
+          }}
+          onCancel={() => setShowPauseModal(false)}
+        />
       </DashboardLayout>
-    
   );
 }

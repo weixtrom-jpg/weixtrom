@@ -13,3 +13,4 @@ export { ProgressBar } from './ProgressBar';
 export { StatsCard } from './StatsCard';
 export { StatusBadge } from './StatusBadge';
 export { WeixtromLogo } from './WeixtromLogo';
+export { PauseReasonModal } from './PauseReasonModal';
