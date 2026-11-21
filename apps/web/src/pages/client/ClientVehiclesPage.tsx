@@ -5,11 +5,11 @@ import { Card, Badge, Button } from '@/components/ui';
 import { api } from '@/lib/api';
 
 const clientNav = [
-  { label: 'Inicio', href: '/client' },
-  { label: 'Vehiculos', href: '/client/vehicles' },
-  { label: 'Servicios', href: '/client/services' },
-  { label: 'Facturas', href: '/client/invoices' },
-  { label: 'Mi perfil', href: '/client/profile' },
+  { label: 'Inicio', href: '/client', icon: 'home' },
+  { label: 'Vehiculos', href: '/client/vehicles', icon: 'car' },
+  { label: 'Servicios', href: '/client/services', icon: 'clipboard' },
+  { label: 'Facturas', href: '/client/invoices', icon: 'file-text' },
+  { label: 'Mi perfil', href: '/client/profile', icon: 'user' },
 ];
 
 type VehicleStatus = 'ACTIVE' | 'INACTIVE';
@@ -66,6 +66,7 @@ export function ClientVehiclesPage() {
   }, [fetchVehicles]);
 
   return (
+    
     <DashboardLayout roleName="Cliente" navItems={clientNav}>
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
         <h1 className="text-xl font-bold text-text-primary">Mis vehiculos</h1>
@@ -163,5 +164,6 @@ export function ClientVehiclesPage() {
         )}
       </Card>
     </DashboardLayout>
+    
   );
 }

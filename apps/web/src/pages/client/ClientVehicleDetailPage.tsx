@@ -5,11 +5,11 @@ import { Card, Badge, Button, Input } from '@/components/ui';
 import { api } from '@/lib/api';
 
 const clientNav = [
-  { label: 'Inicio', href: '/client' },
-  { label: 'Vehiculos', href: '/client/vehicles' },
-  { label: 'Servicios', href: '/client/services' },
-  { label: 'Facturas', href: '/client/invoices' },
-  { label: 'Mi perfil', href: '/client/profile' },
+  { label: 'Inicio', href: '/client', icon: 'home' },
+  { label: 'Vehiculos', href: '/client/vehicles', icon: 'car' },
+  { label: 'Servicios', href: '/client/services', icon: 'clipboard' },
+  { label: 'Facturas', href: '/client/invoices', icon: 'file-text' },
+  { label: 'Mi perfil', href: '/client/profile', icon: 'user' },
 ];
 
 type VehicleStatus = 'ACTIVE' | 'INACTIVE';
@@ -29,8 +29,8 @@ interface Vehicle {
 interface LegalObligation {
   id: string;
   type: ObligationType;
-  expirationDate: string;
-  alerts?: { id: string; alertDate: string; sent: boolean }[];
+  expiryDate: string;
+  alerts?: { id: string; daysBeforeDue: number; sent: boolean }[];
 }
 
 interface HistoryEntry {
@@ -173,7 +173,7 @@ export function ClientVehicleDetailPage() {
     try {
       await api.post(`/vehicles/${id}/legal-obligations`, {
         type: oblForm.type,
-        expirationDate: new Date(oblForm.expirationDate).toISOString(),
+        expiryDate: new Date(oblForm.expirationDate).toISOString(),
       });
       setShowOblModal(false);
       setOblForm({ type: 'SOAT', expirationDate: '' });
@@ -187,12 +187,14 @@ export function ClientVehicleDetailPage() {
 
   if (loading) {
     return (
+      
       <DashboardLayout roleName="Cliente" navItems={clientNav}>
         <div className="animate-pulse space-y-4">
           <div className="h-6 bg-surface-border rounded w-1/3" />
           <div className="h-40 bg-surface-border rounded" />
         </div>
       </DashboardLayout>
+      
     );
   }
 
@@ -335,7 +337,7 @@ export function ClientVehicleDetailPage() {
             ) : (
               <div className="space-y-3">
                 {obligations.map((obl) => {
-                  const days = daysUntil(obl.expirationDate);
+                  const days = daysUntil(obl.expiryDate);
                   const isExpired = days < 0;
                   const isWarning = !isExpired && days <= 30;
                   return (
@@ -349,14 +351,14 @@ export function ClientVehicleDetailPage() {
                         </Badge>
                       </div>
                       <p className="text-xs text-text-secondary">
-                        Vence: {formatDate(obl.expirationDate)}
+                        Vence: {formatDate(obl.expiryDate)}
                       </p>
                       {obl.alerts && obl.alerts.length > 0 && (
                         <div className="mt-2 space-y-1">
                           {obl.alerts.map((a) => (
                             <div key={a.id} className="flex items-center gap-2 text-xs text-text-secondary">
                               <span className={`w-1.5 h-1.5 rounded-full ${a.sent ? 'bg-green-500' : 'bg-gray-300'}`} />
-                              Alerta {formatDate(a.alertDate)} {a.sent ? '(enviada)' : '(pendiente)'}
+                              Alerta a {a.daysBeforeDue} dias del vencimiento {a.sent ? '(enviada)' : '(pendiente)'}
                             </div>
                           ))}
                         </div>
