@@ -5,9 +5,9 @@ import { Card, Badge, Button } from '@/components/ui';
 import { api } from '@/lib/api';
 
 const supplierNav = [
-  { label: 'Panel', href: '/supplier' },
-  { label: 'Catalogo', href: '/supplier/products' },
-  { label: 'Cotizaciones', href: '/supplier/quotes' },
+  { label: 'Panel', href: '/supplier', icon: 'home' },
+  { label: 'Catalogo', href: '/supplier/products', icon: 'package' },
+  { label: 'Cotizaciones', href: '/supplier/quotes', icon: 'file-text' },
 ];
 
 interface KpiData {
@@ -17,8 +17,8 @@ interface KpiData {
 
 interface RecentQuote {
   id: string;
-  workshopName: string;
-  partDescription: string;
+  workshop?: { name: string };
+  partName: string;
   createdAt: string;
 }
 
@@ -72,6 +72,7 @@ export function SupplierDashboard() {
   }, []);
 
   return (
+    
     <DashboardLayout roleName="Admin. Proveedor" navItems={supplierNav}>
       <h1 className="text-xl font-bold text-text-primary mb-4">Panel del Proveedor</h1>
 
@@ -132,8 +133,8 @@ export function SupplierDashboard() {
             {recentQuotes.map((q) => (
               <div key={q.id} className="py-3 flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-sm font-medium text-text-primary truncate">{q.workshopName}</p>
-                  <p className="text-xs text-text-secondary truncate">{truncate(q.partDescription, 60)}</p>
+                  <p className="text-sm font-medium text-text-primary truncate">{q.workshop?.name || 'Taller'}</p>
+                  <p className="text-xs text-text-secondary truncate">{truncate(q.partName || '', 60)}</p>
                 </div>
                 <div className="flex items-center gap-3 flex-shrink-0">
                   <span className="text-xs text-text-secondary hidden sm:inline">{formatDate(q.createdAt)}</span>
@@ -145,5 +146,6 @@ export function SupplierDashboard() {
         )}
       </Card>
     </DashboardLayout>
+    
   );
 }

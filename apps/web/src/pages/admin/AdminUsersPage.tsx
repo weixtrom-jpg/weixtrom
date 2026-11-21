@@ -4,13 +4,13 @@ import { Card, Badge, Button, Input } from '@/components/ui';
 import { api } from '@/lib/api';
 
 const adminNav = [
-  { label: 'Panel', href: '/admin' },
-  { label: 'Usuarios', href: '/admin/users' },
-  { label: 'Talleres', href: '/admin/workshops' },
-  { label: 'Proveedores', href: '/admin/suppliers' },
-  { label: 'Reportes', href: '/admin/reports' },
-  { label: 'Auditoria', href: '/admin/audit' },
-  { label: 'Configuracion', href: '/admin/settings' },
+  { label: 'Panel', href: '/admin', icon: 'home' },
+  { label: 'Usuarios', href: '/admin/users', icon: 'users' },
+  { label: 'Talleres', href: '/admin/workshops', icon: 'building' },
+  { label: 'Proveedores', href: '/admin/suppliers', icon: 'truck' },
+  { label: 'Reportes', href: '/admin/reports', icon: 'bar-chart' },
+  { label: 'Auditoria', href: '/admin/audit', icon: 'shield' },
+  { label: 'Configuracion', href: '/admin/settings', icon: 'settings' },
 ];
 
 type UserRole = 'CLIENT' | 'WORKSHOP_ADMIN' | 'TECHNICIAN' | 'SUPPLIER_ADMIN' | 'SUPER_ADMIN';
@@ -195,6 +195,7 @@ export function AdminUsersPage() {
   const selectClasses = "px-3 py-2 min-h-[44px] rounded-btn border border-surface-border text-text-primary text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-orange/50";
 
   return (
+    
     <DashboardLayout roleName="Super Admin" navItems={adminNav}>
       <h1 className="text-xl font-bold text-text-primary mb-4">Gestion de usuarios</h1>
 
@@ -474,5 +475,6 @@ export function AdminUsersPage() {
         )}
       </Card>
     </DashboardLayout>
+    
   );
 }

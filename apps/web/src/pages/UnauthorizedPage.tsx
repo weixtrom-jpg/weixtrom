@@ -1,8 +1,9 @@
 import { Link } from 'react-router-dom';
-import { Card, Button } from '@/components/ui';
+import { Card, Button, AnimatedPage } from '@/components/ui';
 
 export function UnauthorizedPage() {
   return (
+    <AnimatedPage>
     <div className="min-h-screen bg-surface-muted flex items-center justify-center p-4">
       <Card className="max-w-md text-center">
         <h1 className="text-2xl font-bold text-text-primary mb-2">Acceso no autorizado</h1>
@@ -14,5 +15,6 @@ export function UnauthorizedPage() {
         </Link>
       </Card>
     </div>
+    </AnimatedPage>
   );
 }

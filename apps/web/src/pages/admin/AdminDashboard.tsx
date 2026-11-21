@@ -4,13 +4,13 @@ import { Card, Badge } from '@/components/ui';
 import { api } from '@/lib/api';
 
 const adminNav = [
-  { label: 'Panel', href: '/admin' },
-  { label: 'Usuarios', href: '/admin/users' },
-  { label: 'Talleres', href: '/admin/workshops' },
-  { label: 'Proveedores', href: '/admin/suppliers' },
-  { label: 'Reportes', href: '/admin/reports' },
-  { label: 'Auditoria', href: '/admin/audit' },
-  { label: 'Configuracion', href: '/admin/settings' },
+  { label: 'Panel', href: '/admin', icon: 'home' },
+  { label: 'Usuarios', href: '/admin/users', icon: 'users' },
+  { label: 'Talleres', href: '/admin/workshops', icon: 'building' },
+  { label: 'Proveedores', href: '/admin/suppliers', icon: 'truck' },
+  { label: 'Reportes', href: '/admin/reports', icon: 'bar-chart' },
+  { label: 'Auditoria', href: '/admin/audit', icon: 'shield' },
+  { label: 'Configuracion', href: '/admin/settings', icon: 'settings' },
 ];
 
 interface KpiData {
@@ -53,6 +53,7 @@ export function AdminDashboard() {
   ];
 
   return (
+    
     <DashboardLayout roleName="Super Admin" navItems={adminNav}>
       <h1 className="text-xl font-bold text-text-primary mb-4">Panel de administracion</h1>
 
@@ -104,5 +105,6 @@ export function AdminDashboard() {
         </Card>
       </div>
     </DashboardLayout>
+    
   );
 }
