@@ -38,6 +38,7 @@ import { SupplierProductsPage } from '@/pages/supplier/SupplierProductsPage';
 import { SupplierQuotesPage } from '@/pages/supplier/SupplierQuotesPage';
 import { AdminDashboard } from '@/pages/admin/AdminDashboard';
 import { AdminUsersPage } from '@/pages/admin/AdminUsersPage';
+import { AdminAuditPage } from '@/pages/admin/AdminAuditPage';
 import { AdminPlaceholderPage } from '@/pages/admin/AdminPlaceholderPage';
 import { UnauthorizedPage } from '@/pages/UnauthorizedPage';
 import { NotificationsPage } from '@/pages/NotificationsPage';
@@ -184,7 +185,7 @@ function App() {
             <PrivateRoute allowedRoles={['SUPER_ADMIN']}><AdminPlaceholderPage title="Reportes" description="Aqui podras ver estadisticas generales, metricas de uso y reportes del sistema." sprint="Sprint 8" /></PrivateRoute>
           } />
           <Route path="/admin/audit" element={
-            <PrivateRoute allowedRoles={['SUPER_ADMIN']}><AdminPlaceholderPage title="Auditoria" description="Aqui podras consultar el log de auditoria con todas las acciones realizadas en el sistema." sprint="Sprint 8" /></PrivateRoute>
+            <PrivateRoute allowedRoles={['SUPER_ADMIN']}><AdminAuditPage /></PrivateRoute>
           } />
           <Route path="/admin/settings" element={
             <PrivateRoute allowedRoles={['SUPER_ADMIN']}><AdminPlaceholderPage title="Configuracion" description="Aqui podras ajustar la configuracion global del sistema, notificaciones y parametros." sprint="Sprint 8" /></PrivateRoute>

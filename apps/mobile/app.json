@@ -23,6 +23,14 @@
       "expo-router",
       "expo-secure-store",
       "expo-font"
-    ]
+    ],
+    "extra": {
+      "router": {
+        "origin": false
+      },
+      "eas": {
+        "projectId": "45f374f5-57f4-430e-84c9-dade5b7"
+      }
+    }
   }
 }
