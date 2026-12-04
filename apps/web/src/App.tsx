@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 import { ToastProvider } from '@/components/ui/Toast';
@@ -43,6 +44,20 @@ import { AdminPlaceholderPage } from '@/pages/admin/AdminPlaceholderPage';
 import { UnauthorizedPage } from '@/pages/UnauthorizedPage';
 import { NotificationsPage } from '@/pages/NotificationsPage';
 import { ProfilePage } from '@/pages/ProfilePage';
+
+// recharts (~290KB gzip) solo lo necesita SUPER_ADMIN en /admin/reports; se
+// carga por separado para que el resto de roles no lo descarguen.
+const AdminReportsPage = lazy(() =>
+  import('@/pages/admin/AdminReportsPage').then((m) => ({ default: m.AdminReportsPage })),
+);
+
+function RouteLoadingFallback() {
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-surface-muted">
+      <div className="animate-spin h-8 w-8 border-4 border-brand-orange border-t-transparent rounded-full" />
+    </div>
+  );
+}
 
 const ROLE_HOME: Record<string, string> = {
   CLIENT: '/client',
@@ -182,7 +197,11 @@ function App() {
             <PrivateRoute allowedRoles={['SUPER_ADMIN']}><AdminPlaceholderPage title="Gestion de proveedores" description="Aqui podras administrar los proveedores registrados y sus catalogos." sprint="Sprint 8" /></PrivateRoute>
           } />
           <Route path="/admin/reports" element={
-            <PrivateRoute allowedRoles={['SUPER_ADMIN']}><AdminPlaceholderPage title="Reportes" description="Aqui podras ver estadisticas generales, metricas de uso y reportes del sistema." sprint="Sprint 8" /></PrivateRoute>
+            <PrivateRoute allowedRoles={['SUPER_ADMIN']}>
+              <Suspense fallback={<RouteLoadingFallback />}>
+                <AdminReportsPage />
+              </Suspense>
+            </PrivateRoute>
           } />
           <Route path="/admin/audit" element={
             <PrivateRoute allowedRoles={['SUPER_ADMIN']}><AdminAuditPage /></PrivateRoute>

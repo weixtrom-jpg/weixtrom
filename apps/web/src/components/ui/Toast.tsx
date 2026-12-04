@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, type ReactNode } from 'react';
+import { useState, useCallback, useEffect, forwardRef, type ReactNode } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   ToastContext,
@@ -87,7 +87,10 @@ interface ToastItemProps {
   onDismiss: (id: string) => void;
 }
 
-function ToastItem({ toast: t, onDismiss }: ToastItemProps) {
+const ToastItem = forwardRef<HTMLButtonElement, ToastItemProps>(function ToastItem(
+  { toast: t, onDismiss },
+  ref,
+) {
   useEffect(() => {
     const timer = setTimeout(() => onDismiss(t.id), t.duration);
     return () => clearTimeout(timer);
@@ -97,6 +100,7 @@ function ToastItem({ toast: t, onDismiss }: ToastItemProps) {
 
   return (
     <motion.button
+      ref={ref}
       layout
       initial={{ opacity: 0, y: -24, scale: 0.95 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -116,4 +120,4 @@ function ToastItem({ toast: t, onDismiss }: ToastItemProps) {
       <span className="text-left">{t.message}</span>
     </motion.button>
   );
-}
+});

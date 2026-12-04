@@ -92,6 +92,56 @@ class ApiClient {
     return this.request<T>(url, { method: 'GET' });
   }
 
+  async getBlob(
+    endpoint: string,
+    params?: Record<string, string>,
+    retry = true,
+  ): Promise<{ blob: Blob; filename: string | null }> {
+    let url = endpoint;
+    if (params) {
+      const searchParams = new URLSearchParams(params);
+      url += `?${searchParams.toString()}`;
+    }
+
+    const token = this.getToken();
+    const headers: Record<string, string> = {};
+    if (token) headers.Authorization = `Bearer ${token}`;
+
+    const response = await fetch(`${this.baseUrl}${url}`, { headers });
+
+    if (response.status === 401 && retry) {
+      if (!isRefreshing) {
+        isRefreshing = true;
+        refreshPromise = tryRefreshToken();
+      }
+      const newToken = await refreshPromise;
+      isRefreshing = false;
+      refreshPromise = null;
+
+      if (newToken) {
+        return this.getBlob(endpoint, params, false);
+      }
+
+      localStorage.removeItem('accessToken');
+      localStorage.removeItem('refreshToken');
+      window.location.href = '/login';
+      throw new Error('Sesion expirada');
+    }
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ message: 'Error del servidor' }));
+      throw new Error(error.message || `Error ${response.status}`);
+    }
+
+    const disposition = response.headers.get('Content-Disposition');
+    const filenameMatch = disposition?.match(/filename="?([^"]+)"?/);
+
+    return {
+      blob: await response.blob(),
+      filename: filenameMatch ? filenameMatch[1] : null,
+    };
+  }
+
   post<T>(endpoint: string, body?: unknown) {
     return this.request<T>(endpoint, { method: 'POST', body: JSON.stringify(body) });
   }
