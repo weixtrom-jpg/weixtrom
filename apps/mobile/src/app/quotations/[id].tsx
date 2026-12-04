@@ -8,11 +8,12 @@ import {
   TouchableOpacity,
   RefreshControl,
   TextInput,
-  Alert,
 } from 'react-native';
 import { useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../../lib/api';
+import { useModal } from '../../contexts/ModalContext';
+import { colors, typography, radii, shadows, sizes, spacing } from '../../theme/tokens';
 
 // ---- Types ----
 
@@ -50,15 +51,15 @@ interface QuotationDetail {
 // ---- Helpers ----
 
 const STATUS_CONFIG: Record<string, { label: string; bg: string; color: string }> = {
-  DRAFT: { label: 'Borrador', bg: '#F3F4F6', color: '#6B7280' },
-  SENT: { label: 'Recibida', bg: '#DBEAFE', color: '#1D4ED8' },
-  APPROVED: { label: 'Aprobada', bg: '#DCFCE7', color: '#16A34A' },
-  REJECTED: { label: 'Rechazada', bg: '#FEE2E2', color: '#DC2626' },
+  DRAFT: { label: 'Borrador', bg: colors.badgeGray.bg, color: colors.badgeGray.fg },
+  SENT: { label: 'Recibida', bg: colors.badgeNavy.bg, color: colors.badgeNavy.fg },
+  APPROVED: { label: 'Aprobada', bg: colors.badgeGreen.bg, color: colors.badgeGreen.fg },
+  REJECTED: { label: 'Rechazada', bg: colors.badgeRed.bg, color: colors.badgeRed.fg },
 };
 
 const TYPE_CONFIG: Record<string, { label: string; bg: string; color: string }> = {
-  SERVICE: { label: 'Servicio', bg: '#EDE9FE', color: '#7C3AED' },
-  PART: { label: 'Repuesto', bg: '#FEF3C7', color: '#D97706' },
+  SERVICE: { label: 'Mano de obra', bg: '#EDE9FE', color: '#7C3AED' },
+  PART: { label: 'Repuesto', bg: colors.badgeAmber.bg, color: colors.badgeAmber.fg },
 };
 
 function getStatusConfig(status: string) {
@@ -88,6 +89,7 @@ const formatCOP = new Intl.NumberFormat('es-CO', {
 
 export default function QuotationDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const { showAlert, showConfirm } = useModal();
 
   const [quotation, setQuotation] = useState<QuotationDetail | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -127,29 +129,23 @@ export default function QuotationDetailScreen() {
   }, [loadQuotation]);
 
   const handleApprove = useCallback(() => {
-    Alert.alert(
+    showConfirm(
       'Aprobar cotizacion',
       'Al aprobar se generara una orden de trabajo. Esta accion no se puede deshacer.',
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        {
-          text: 'Aprobar',
-          style: 'default',
-          onPress: async () => {
-            setIsApproving(true);
-            try {
-              await api.patch(`/quotations/${id}/approve`);
-              Alert.alert('Cotizacion aprobada', 'Se ha generado una orden de trabajo.');
-              await loadQuotation();
-            } catch (err) {
-              const message = err instanceof Error ? err.message : 'Error al aprobar';
-              Alert.alert('Error', message);
-            } finally {
-              setIsApproving(false);
-            }
-          },
-        },
-      ],
+      async () => {
+        setIsApproving(true);
+        try {
+          await api.patch(`/quotations/${id}/approve`);
+          showAlert('Cotizacion aprobada', 'Se ha generado una orden de trabajo.');
+          await loadQuotation();
+        } catch (err) {
+          const message = err instanceof Error ? err.message : 'Error al aprobar';
+          showAlert('Error', message);
+        } finally {
+          setIsApproving(false);
+        }
+      },
+      'Aprobar',
     );
   }, [id, loadQuotation]);
 
@@ -157,13 +153,13 @@ export default function QuotationDetailScreen() {
     setIsRejecting(true);
     try {
       await api.patch(`/quotations/${id}/reject`, { rejectionReason: rejectionReason || undefined });
-      Alert.alert('Cotizacion rechazada', 'El taller sera notificado.');
+      showAlert('Cotizacion rechazada', 'El taller sera notificado.');
       setShowRejectInput(false);
       setRejectionReason('');
       await loadQuotation();
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Error al rechazar';
-      Alert.alert('Error', message);
+      showAlert('Error', message);
     } finally {
       setIsRejecting(false);
     }
@@ -179,7 +175,7 @@ export default function QuotationDetailScreen() {
       await loadQuotation();
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Error al enviar comentario';
-      Alert.alert('Error', message);
+      showAlert('Error', message);
     } finally {
       setIsSendingComment(false);
     }
@@ -190,7 +186,7 @@ export default function QuotationDetailScreen() {
   if (isLoading) {
     return (
       <View style={styles.centered}>
-        <ActivityIndicator size="large" color="#1F3864" />
+        <ActivityIndicator size="large" color={colors.navy} />
       </View>
     );
   }
@@ -221,8 +217,8 @@ export default function QuotationDetailScreen() {
         <RefreshControl
           refreshing={isRefreshing}
           onRefresh={handleRefresh}
-          tintColor="#1F3864"
-          colors={['#1F3864']}
+          tintColor={colors.navy}
+          colors={[colors.navy]}
         />
       }
     >
@@ -239,12 +235,14 @@ export default function QuotationDetailScreen() {
       {/* Vehicle card */}
       <View style={styles.card}>
         <View style={styles.cardTitleRow}>
-          <Ionicons name="car-sport" size={20} color="#1F3864" />
+          <Ionicons name="car-sport" size={20} color={colors.navy} />
           <Text style={styles.cardTitle}>Vehiculo</Text>
         </View>
-        <Text style={styles.vehiclePlate}>{quotation.vehicle.plate}</Text>
+        <View style={styles.vehiclePlatePill}>
+          <Text style={styles.vehiclePlatePillText}>{quotation.vehicle?.plate}</Text>
+        </View>
         <Text style={styles.vehicleInfo}>
-          {quotation.vehicle.brand} {quotation.vehicle.model} ({quotation.vehicle.year})
+          {quotation.vehicle?.brand} {quotation.vehicle?.model} ({quotation.vehicle?.year})
         </Text>
       </View>
 
@@ -252,7 +250,7 @@ export default function QuotationDetailScreen() {
       {(quotation.description || quotation.notes) && (
         <View style={styles.card}>
           <View style={styles.cardTitleRow}>
-            <Ionicons name="document-text-outline" size={20} color="#1F3864" />
+            <Ionicons name="document-text-outline" size={20} color={colors.navy} />
             <Text style={styles.cardTitle}>Descripcion</Text>
           </View>
           {quotation.description ? (
@@ -269,7 +267,7 @@ export default function QuotationDetailScreen() {
       {/* Items table */}
       <View style={styles.card}>
         <View style={styles.cardTitleRow}>
-          <Ionicons name="list-outline" size={20} color="#1F3864" />
+          <Ionicons name="list-outline" size={20} color={colors.navy} />
           <Text style={styles.cardTitle}>Items ({quotation.items.length})</Text>
         </View>
         {quotation.items.map((item) => {
@@ -315,7 +313,7 @@ export default function QuotationDetailScreen() {
       {/* Approved message */}
       {quotation.status === 'APPROVED' && (
         <View style={[styles.card, styles.successCard]}>
-          <Ionicons name="checkmark-circle" size={24} color="#16A34A" />
+          <Ionicons name="checkmark-circle" size={24} color={colors.success} />
           <Text style={styles.successText}>
             Cotizacion aprobada. Se genero una orden de trabajo.
           </Text>
@@ -343,13 +341,13 @@ export default function QuotationDetailScreen() {
           {/* Comment */}
           <View style={styles.card}>
             <View style={styles.cardTitleRow}>
-              <Ionicons name="chatbubble-outline" size={20} color="#1F3864" />
+              <Ionicons name="chatbubble-outline" size={20} color={colors.navy} />
               <Text style={styles.cardTitle}>Comentario</Text>
             </View>
             <TextInput
               style={styles.commentInput}
               placeholder="Escribe un comentario..."
-              placeholderTextColor="#9CA3AF"
+              placeholderTextColor={colors.textMuted}
               value={comment}
               onChangeText={setComment}
               multiline
@@ -399,7 +397,7 @@ export default function QuotationDetailScreen() {
                 <TextInput
                   style={styles.rejectInput}
                   placeholder="Motivo del rechazo (opcional)"
-                  placeholderTextColor="#9CA3AF"
+                  placeholderTextColor={colors.textMuted}
                   value={rejectionReason}
                   onChangeText={setRejectionReason}
                   multiline
@@ -440,16 +438,17 @@ export default function QuotationDetailScreen() {
 // ---- Styles ----
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F7F8FA' },
-  scrollContent: { padding: 16, paddingBottom: 32 },
+  container: { flex: 1, backgroundColor: colors.bg },
+  scrollContent: { padding: spacing.lg, paddingBottom: 32 },
   centered: {
     flex: 1,
-    backgroundColor: '#F7F8FA',
+    backgroundColor: colors.bg,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 32,
   },
   errorText: {
+    fontFamily: typography.regular,
     fontSize: 14,
     color: '#EF4444',
     textAlign: 'center',
@@ -457,43 +456,52 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   retryButton: {
-    backgroundColor: '#1F3864',
+    backgroundColor: colors.navy,
     paddingHorizontal: 20,
     paddingVertical: 10,
-    borderRadius: 8,
-    minHeight: 44,
+    borderRadius: radii.button,
+    minHeight: sizes.inputHeight,
     justifyContent: 'center',
   },
-  retryButtonText: { color: '#fff', fontWeight: '600', fontSize: 14 },
+  retryButtonText: {
+    color: colors.white,
+    fontFamily: typography.semiBold,
+    fontSize: 14,
+  },
 
   // Status row
   statusRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 16,
+    marginBottom: spacing.lg,
   },
   statusBadge: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 12,
+    paddingHorizontal: 10,
+    height: 24,
+    borderRadius: radii.pill,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
-  statusText: { fontSize: 13, fontWeight: '600' },
-  dateText: { fontSize: 13, color: '#6B7280' },
+  statusText: {
+    fontSize: 12,
+    fontFamily: typography.semiBold,
+  },
+  dateText: {
+    fontFamily: typography.mono,
+    fontSize: 13,
+    color: colors.textSecondary,
+  },
 
   // Card
   card: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    padding: 16,
+    backgroundColor: colors.white,
+    borderRadius: radii.card,
+    padding: 18,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: '#E2E6ED',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 1,
+    borderColor: colors.border,
+    ...shadows.card,
   },
   cardTitleRow: {
     flexDirection: 'row',
@@ -501,26 +509,47 @@ const styles = StyleSheet.create({
     gap: 8,
     marginBottom: 12,
   },
-  cardTitle: { fontSize: 15, fontWeight: '600', color: '#111827' },
+  cardTitle: {
+    fontFamily: typography.semiBold,
+    fontSize: 15,
+    color: colors.textPrimary,
+  },
 
   // Vehicle
-  vehiclePlate: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: '#1F3864',
-    letterSpacing: 1.5,
-    marginBottom: 4,
+  vehiclePlatePill: {
+    alignSelf: 'flex-start',
+    backgroundColor: colors.navy,
+    borderRadius: radii.pill,
+    paddingHorizontal: 10,
+    height: 26,
+    justifyContent: 'center',
+    marginBottom: spacing.xs,
   },
-  vehicleInfo: { fontSize: 15, fontWeight: '500', color: '#111827' },
+  vehiclePlatePillText: {
+    fontFamily: typography.monoBold,
+    fontSize: 12,
+    color: colors.white,
+    letterSpacing: 1,
+  },
+  vehicleInfo: {
+    fontFamily: typography.medium,
+    fontSize: 15,
+    color: colors.textPrimary,
+  },
 
   // Description
-  descriptionBody: { fontSize: 15, color: '#374151', lineHeight: 22 },
+  descriptionBody: {
+    fontFamily: typography.regular,
+    fontSize: 15,
+    color: colors.textLabel,
+    lineHeight: 22,
+  },
 
   // Items
   itemRow: {
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#F3F4F6',
+    borderBottomColor: colors.borderLight,
   },
   itemHeader: {
     flexDirection: 'row',
@@ -528,19 +557,37 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   typeBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 6,
+    paddingHorizontal: 9,
+    height: 22,
+    borderRadius: radii.pill,
+    justifyContent: 'center',
   },
-  typeBadgeText: { fontSize: 10, fontWeight: '700', textTransform: 'uppercase' },
-  itemDescription: { fontSize: 14, color: '#374151', marginBottom: 4 },
+  typeBadgeText: {
+    fontSize: 11,
+    fontFamily: typography.semiBold,
+    textTransform: 'uppercase',
+  },
+  itemDescription: {
+    fontFamily: typography.regular,
+    fontSize: 14,
+    color: colors.textLabel,
+    marginBottom: 4,
+  },
   itemCalc: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  itemCalcText: { fontSize: 13, color: '#6B7280' },
-  itemTotal: { fontSize: 14, fontWeight: '600', color: '#111827' },
+  itemCalcText: {
+    fontFamily: typography.mono,
+    fontSize: 13,
+    color: colors.textSecondary,
+  },
+  itemTotal: {
+    fontFamily: typography.monoBold,
+    fontSize: 14,
+    color: colors.textPrimary,
+  },
 
   // Summary
   summaryRow: {
@@ -549,102 +596,147 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 6,
   },
-  summaryLabel: { fontSize: 14, color: '#6B7280' },
-  summaryValue: { fontSize: 14, color: '#374151' },
+  summaryLabel: {
+    fontFamily: typography.regular,
+    fontSize: 14,
+    color: colors.textSecondary,
+  },
+  summaryValue: {
+    fontFamily: typography.mono,
+    fontSize: 14,
+    color: colors.textLabel,
+  },
   divider: {
     height: 1,
-    backgroundColor: '#E2E6ED',
+    backgroundColor: colors.border,
     marginVertical: 8,
   },
-  totalLabel: { fontSize: 16, fontWeight: '700', color: '#111827' },
-  totalValue: { fontSize: 20, fontWeight: '700', color: '#1F3864' },
+  totalLabel: {
+    fontFamily: typography.bold,
+    fontSize: 16,
+    color: colors.textPrimary,
+  },
+  totalValue: {
+    fontFamily: typography.monoBold,
+    fontSize: 20,
+    color: colors.navy,
+  },
 
   // Status cards
   successCard: {
-    backgroundColor: '#F0FDF4',
-    borderColor: '#DCFCE7',
+    backgroundColor: colors.successBg,
+    borderColor: colors.badgeGreen.bg,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
   },
-  successText: { fontSize: 14, color: '#16A34A', flex: 1, lineHeight: 20 },
+  successText: {
+    fontFamily: typography.regular,
+    fontSize: 14,
+    color: colors.success,
+    flex: 1,
+    lineHeight: 20,
+  },
 
   rejectedCard: {
-    backgroundColor: '#FEF2F2',
-    borderColor: '#FEE2E2',
+    backgroundColor: colors.errorBg,
+    borderColor: colors.badgeRed.bg,
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 12,
   },
-  rejectedText: { fontSize: 14, fontWeight: '600', color: '#DC2626', lineHeight: 20 },
-  rejectionReason: { fontSize: 13, color: '#7F1D1D', marginTop: 4, lineHeight: 20 },
+  rejectedText: {
+    fontFamily: typography.semiBold,
+    fontSize: 14,
+    color: '#DC2626',
+    lineHeight: 20,
+  },
+  rejectionReason: {
+    fontFamily: typography.regular,
+    fontSize: 13,
+    color: '#7F1D1D',
+    marginTop: 4,
+    lineHeight: 20,
+  },
 
   // Comment
   commentInput: {
     borderWidth: 1,
-    borderColor: '#E2E6ED',
-    borderRadius: 8,
+    borderColor: colors.border,
+    borderRadius: radii.input,
     padding: 12,
+    fontFamily: typography.regular,
     fontSize: 14,
-    color: '#111827',
+    color: colors.textPrimary,
     minHeight: 60,
     textAlignVertical: 'top',
-    marginBottom: 8,
+    marginBottom: spacing.sm,
   },
   commentButton: {
-    backgroundColor: '#1F3864',
-    borderRadius: 8,
-    paddingVertical: 10,
+    backgroundColor: colors.navy,
+    borderRadius: radii.button,
+    height: sizes.inputHeight,
     alignItems: 'center',
-    minHeight: 44,
     justifyContent: 'center',
   },
-  commentButtonText: { color: '#fff', fontWeight: '600', fontSize: 14 },
+  commentButtonText: {
+    color: colors.white,
+    fontFamily: typography.semiBold,
+    fontSize: 14,
+  },
 
   // Action buttons
-  actionButtons: { marginBottom: 16 },
+  actionButtons: { marginBottom: spacing.lg },
   approveButton: {
-    backgroundColor: '#16A34A',
-    borderRadius: 8,
-    paddingVertical: 14,
+    backgroundColor: colors.success,
+    borderRadius: radii.button,
+    height: sizes.buttonHeight,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    minHeight: 48,
     marginBottom: 10,
+    ...shadows.card,
   },
-  approveButtonText: { color: '#fff', fontWeight: '700', fontSize: 16 },
+  approveButtonText: {
+    color: colors.white,
+    fontFamily: typography.semiBold,
+    fontSize: 15,
+  },
 
   rejectButton: {
     borderWidth: 2,
     borderColor: '#DC2626',
-    borderRadius: 8,
-    paddingVertical: 14,
+    borderRadius: radii.button,
+    height: sizes.buttonHeight,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    minHeight: 48,
-    backgroundColor: '#fff',
+    backgroundColor: colors.white,
   },
-  rejectButtonText: { color: '#DC2626', fontWeight: '700', fontSize: 16 },
+  rejectButtonText: {
+    color: '#DC2626',
+    fontFamily: typography.semiBold,
+    fontSize: 15,
+  },
 
   // Reject input
   rejectInputContainer: {
     borderWidth: 2,
     borderColor: '#DC2626',
-    borderRadius: 8,
+    borderRadius: radii.button,
     padding: 12,
-    backgroundColor: '#fff',
+    backgroundColor: colors.white,
   },
   rejectInput: {
     borderWidth: 1,
-    borderColor: '#E2E6ED',
-    borderRadius: 8,
+    borderColor: colors.border,
+    borderRadius: radii.input,
     padding: 12,
+    fontFamily: typography.regular,
     fontSize: 14,
-    color: '#111827',
+    color: colors.textPrimary,
     minHeight: 60,
     textAlignVertical: 'top',
     marginBottom: 10,
@@ -657,19 +749,27 @@ const styles = StyleSheet.create({
   rejectCancelButton: {
     paddingVertical: 8,
     paddingHorizontal: 16,
-    minHeight: 44,
+    minHeight: sizes.inputHeight,
     justifyContent: 'center',
   },
-  rejectCancelText: { color: '#6B7280', fontWeight: '600', fontSize: 14 },
+  rejectCancelText: {
+    color: colors.textSecondary,
+    fontFamily: typography.semiBold,
+    fontSize: 14,
+  },
   rejectConfirmButton: {
     backgroundColor: '#DC2626',
-    borderRadius: 8,
+    borderRadius: radii.button,
     paddingVertical: 8,
     paddingHorizontal: 16,
-    minHeight: 44,
+    minHeight: sizes.inputHeight,
     justifyContent: 'center',
   },
-  rejectConfirmText: { color: '#fff', fontWeight: '600', fontSize: 14 },
+  rejectConfirmText: {
+    color: colors.white,
+    fontFamily: typography.semiBold,
+    fontSize: 14,
+  },
 
   buttonDisabled: { opacity: 0.6 },
 });

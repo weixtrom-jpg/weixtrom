@@ -1,22 +1,58 @@
+import { View } from 'react-native';
 import { Tabs } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { AppHeader } from '../../components/AppHeader';
+import { CustomTabBar } from '../../components/CustomTabBar';
+import { colors } from '../../theme/tokens';
 
 export default function TabsLayout() {
   return (
-    <Tabs
-      screenOptions={{
-        tabBarActiveTintColor: '#FF6B35',
-        tabBarInactiveTintColor: '#6B7280',
-        headerStyle: { backgroundColor: '#1F3864' },
-        headerTintColor: '#fff',
-        tabBarStyle: { minHeight: 56, paddingBottom: 8, paddingTop: 4 },
-        tabBarLabelStyle: { fontSize: 11 },
-      }}
-    >
-      <Tabs.Screen name="index" options={{ title: 'Inicio' }} />
-      <Tabs.Screen name="vehicles" options={{ title: 'Vehiculos' }} />
-      <Tabs.Screen name="services" options={{ title: 'Servicios' }} />
-      <Tabs.Screen name="invoices" options={{ title: 'Facturas' }} />
-      <Tabs.Screen name="profile" options={{ title: 'Perfil' }} />
-    </Tabs>
+    <View style={{ flex: 1 }}>
+      <AppHeader />
+      <Tabs
+        tabBar={(props) => <CustomTabBar {...props} />}
+        screenOptions={{
+          headerShown: false,
+          tabBarActiveTintColor: colors.navy,
+          tabBarInactiveTintColor: colors.textSecondary,
+        }}
+      >
+        <Tabs.Screen
+          name="index"
+          options={{
+            title: 'Inicio',
+            tabBarIcon: ({ color, size }) => <Ionicons name="home-outline" size={size} color={color} />,
+          }}
+        />
+        <Tabs.Screen
+          name="vehicles"
+          options={{
+            title: 'Vehiculos',
+            tabBarIcon: ({ color, size }) => <Ionicons name="car-outline" size={size} color={color} />,
+          }}
+        />
+        <Tabs.Screen
+          name="services"
+          options={{
+            title: 'Servicios',
+            tabBarIcon: ({ color, size }) => <Ionicons name="construct-outline" size={size} color={color} />,
+          }}
+        />
+        <Tabs.Screen
+          name="invoices"
+          options={{
+            title: 'Facturas',
+            tabBarIcon: ({ color, size }) => <Ionicons name="document-text-outline" size={size} color={color} />,
+          }}
+        />
+        <Tabs.Screen
+          name="profile"
+          options={{
+            title: 'Perfil',
+            tabBarIcon: ({ color, size }) => <Ionicons name="person-outline" size={size} color={color} />,
+          }}
+        />
+      </Tabs>
+    </View>
   );
 }

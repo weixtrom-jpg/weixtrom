@@ -11,6 +11,7 @@ import {
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../../lib/api';
+import { colors, typography, radii, shadows, spacing, sizes } from '../../theme/tokens';
 
 interface Vehicle {
   id: string;
@@ -82,7 +83,7 @@ export default function VehiclesTab() {
   if (isLoading) {
     return (
       <View style={styles.centered}>
-        <ActivityIndicator size="large" color="#1F3864" />
+        <ActivityIndicator size="large" color={colors.navy} />
       </View>
     );
   }
@@ -90,7 +91,7 @@ export default function VehiclesTab() {
   if (error && vehicles.length === 0) {
     return (
       <View style={styles.centered}>
-        <Ionicons name="alert-circle-outline" size={48} color="#EF4444" />
+        <Ionicons name="alert-circle-outline" size={48} color={colors.error} />
         <Text style={styles.errorText}>{error}</Text>
         <TouchableOpacity style={styles.retryButton} onPress={() => {
           setIsLoading(true);
@@ -106,7 +107,9 @@ export default function VehiclesTab() {
     return (
       <View style={styles.container}>
         <View style={styles.emptyContainer}>
-          <Ionicons name="car-outline" size={64} color="#D1D5DB" />
+          <View style={styles.emptyIconBox}>
+            <Ionicons name="car-outline" size={32} color={colors.navy} />
+          </View>
           <Text style={styles.emptyTitle}>Sin vehiculos registrados</Text>
           <Text style={styles.emptyText}>
             Registra tu primer vehiculo para empezar a gestionar su mantenimiento.
@@ -115,7 +118,8 @@ export default function VehiclesTab() {
             style={styles.addButton}
             onPress={() => router.push('/vehicle/register')}
           >
-            <Text style={styles.addButtonText}>Registrar vehiculo</Text>
+            <Ionicons name="add" size={18} color={colors.white} style={{ marginRight: 6 }} />
+            <Text style={styles.addButtonText}>Agregar</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -132,8 +136,8 @@ export default function VehiclesTab() {
           <RefreshControl
             refreshing={isRefreshing}
             onRefresh={handleRefresh}
-            tintColor="#1F3864"
-            colors={['#1F3864']}
+            tintColor={colors.navy}
+            colors={[colors.navy]}
           />
         }
         onEndReached={handleLoadMore}
@@ -144,45 +148,37 @@ export default function VehiclesTab() {
             activeOpacity={0.7}
             onPress={() => router.push(`/vehicle/${item.id}`)}
           >
-            <View style={styles.cardHeader}>
-              <View style={styles.plateContainer}>
-                <Ionicons name="car-sport" size={20} color="#1F3864" />
-                <Text style={styles.plateText}>{item.plate}</Text>
+            <View style={styles.cardRow}>
+              <View style={styles.carIconBox}>
+                <Ionicons name="car" size={22} color={colors.navy} />
               </View>
-              <View
-                style={[
-                  styles.statusBadge,
-                  item.status === 'ACTIVE'
-                    ? styles.statusActive
-                    : styles.statusInactive,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.statusText,
-                    item.status === 'ACTIVE'
-                      ? styles.statusActiveText
-                      : styles.statusInactiveText,
-                  ]}
-                >
-                  {item.status === 'ACTIVE' ? 'Activo' : 'Inactivo'}
+              <View style={styles.cardInfo}>
+                <Text style={styles.vehicleName}>
+                  {item.brand} {item.model}
+                </Text>
+                <Text style={styles.vehicleYear}>
+                  {item.year}
+                  {item.color ? ` - ${item.color}` : ''}
                 </Text>
               </View>
+              <View style={{ alignItems: 'flex-end', gap: 6 }}>
+                <View style={styles.platePill}>
+                  <Text style={styles.plateText}>{item.plate}</Text>
+                </View>
+                <View style={[styles.statusBadge, item.status === 'ACTIVE' ? styles.statusActive : styles.statusInactive]}>
+                  <Text style={[styles.statusText, item.status === 'ACTIVE' ? styles.statusTextActive : styles.statusTextInactive]}>
+                    {item.status === 'ACTIVE' ? 'Activo' : 'Inactivo'}
+                  </Text>
+                </View>
+              </View>
             </View>
-            <Text style={styles.vehicleInfo}>
-              {item.brand} {item.model}
-            </Text>
-            <Text style={styles.vehicleYear}>
-              {item.year}
-              {item.color ? ` - ${item.color}` : ''}
-            </Text>
           </TouchableOpacity>
         )}
         ListFooterComponent={
           isLoadingMore ? (
             <ActivityIndicator
               size="small"
-              color="#1F3864"
+              color={colors.navy}
               style={styles.loadingMore}
             />
           ) : null
@@ -195,55 +191,98 @@ export default function VehiclesTab() {
         activeOpacity={0.8}
         onPress={() => router.push('/vehicle/register')}
       >
-        <Ionicons name="add" size={28} color="#fff" />
+        <Ionicons name="add" size={28} color={colors.white} />
       </TouchableOpacity>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F7F8FA' },
+  container: { flex: 1, backgroundColor: colors.bg },
   centered: {
     flex: 1,
-    backgroundColor: '#F7F8FA',
+    backgroundColor: colors.bg,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 32,
   },
-  listContent: { padding: 16, paddingBottom: 80 },
+  listContent: { padding: spacing.lg, paddingBottom: 80 },
+
+  // Card
   card: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 12,
+    backgroundColor: colors.white,
+    borderRadius: radii.card,
+    padding: 18,
+    marginBottom: spacing.md,
     borderWidth: 1,
-    borderColor: '#E2E6ED',
+    borderColor: colors.border,
+    ...shadows.card,
   },
-  cardHeader: {
+  cardRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 8,
   },
-  plateContainer: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  plateText: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#1F3864',
-    letterSpacing: 1,
+  carIconBox: {
+    width: sizes.iconBoxMedium,
+    height: sizes.iconBoxMedium,
+    borderRadius: radii.iconBox,
+    backgroundColor: colors.badgeNavy.bg,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  statusBadge: {
+  cardInfo: {
+    flex: 1,
+    marginLeft: spacing.md,
+  },
+  vehicleName: {
+    fontSize: 16,
+    fontFamily: typography.bold,
+    color: colors.textPrimary,
+  },
+  vehicleYear: {
+    fontSize: 13,
+    fontFamily: typography.regular,
+    color: colors.textSecondary,
+    marginTop: 2,
+  },
+  platePill: {
+    backgroundColor: colors.navy,
     paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
+    height: 26,
+    borderRadius: radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  statusActive: { backgroundColor: '#DCFCE7' },
-  statusInactive: { backgroundColor: '#F3F4F6' },
-  statusText: { fontSize: 12, fontWeight: '600' },
-  statusActiveText: { color: '#16A34A' },
-  statusInactiveText: { color: '#6B7280' },
-  vehicleInfo: { fontSize: 15, fontWeight: '500', color: '#111827' },
-  vehicleYear: { fontSize: 13, color: '#6B7280', marginTop: 2 },
+  plateText: {
+    fontFamily: typography.monoBold,
+    fontSize: 12,
+    color: colors.white,
+  },
+
+  // Status badge
+  statusBadge: {
+    paddingHorizontal: 9,
+    height: 22,
+    borderRadius: radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  statusActive: {
+    backgroundColor: colors.badgeGreen.bg,
+  },
+  statusInactive: {
+    backgroundColor: colors.badgeGray.bg,
+  },
+  statusText: {
+    fontSize: 11,
+    fontFamily: typography.semiBold,
+  },
+  statusTextActive: {
+    color: colors.badgeGreen.fg,
+  },
+  statusTextInactive: {
+    color: colors.badgeGray.fg,
+  },
 
   // Empty state
   emptyContainer: {
@@ -252,46 +291,66 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 32,
   },
+  emptyIconBox: {
+    width: sizes.iconBoxLarge,
+    height: sizes.iconBoxLarge,
+    borderRadius: radii.iconBox,
+    backgroundColor: colors.badgeNavy.bg,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.lg,
+  },
   emptyTitle: {
     fontSize: 18,
-    fontWeight: '600',
-    color: '#111827',
-    marginTop: 16,
-    marginBottom: 8,
+    fontFamily: typography.semiBold,
+    color: colors.textPrimary,
+    marginBottom: spacing.sm,
   },
   emptyText: {
     fontSize: 14,
-    color: '#6B7280',
+    fontFamily: typography.regular,
+    color: colors.textSecondary,
     textAlign: 'center',
-    marginBottom: 24,
+    marginBottom: spacing.xxl,
   },
   addButton: {
-    backgroundColor: '#FF6B35',
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    borderRadius: 8,
-    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: colors.orange,
+    paddingHorizontal: 24,
+    height: sizes.inputHeight,
+    borderRadius: radii.button,
+    ...shadows.buttonOrange,
   },
-  addButtonText: { color: '#fff', fontWeight: '600', fontSize: 16 },
+  addButtonText: {
+    color: colors.white,
+    fontFamily: typography.semiBold,
+    fontSize: 14,
+  },
 
   // Error state
   errorText: {
     fontSize: 14,
-    color: '#EF4444',
+    fontFamily: typography.regular,
+    color: colors.error,
     textAlign: 'center',
-    marginTop: 12,
-    marginBottom: 16,
+    marginTop: spacing.md,
+    marginBottom: spacing.lg,
   },
   retryButton: {
-    backgroundColor: '#1F3864',
+    backgroundColor: colors.navy,
     paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: 8,
-    minHeight: 44,
+    height: sizes.inputHeight,
+    borderRadius: radii.button,
+    alignItems: 'center',
     justifyContent: 'center',
   },
-  retryButtonText: { color: '#fff', fontWeight: '600', fontSize: 14 },
+  retryButtonText: {
+    color: colors.white,
+    fontFamily: typography.semiBold,
+    fontSize: 14,
+  },
 
   // FAB
   fab: {
@@ -301,16 +360,12 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: '#FF6B35',
+    backgroundColor: colors.orange,
     alignItems: 'center',
     justifyContent: 'center',
-    elevation: 6,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.25,
-    shadowRadius: 4,
+    ...shadows.buttonOrange,
   },
 
   // Loading more
-  loadingMore: { paddingVertical: 16 },
+  loadingMore: { paddingVertical: spacing.lg },
 });

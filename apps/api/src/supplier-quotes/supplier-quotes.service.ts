@@ -22,6 +22,14 @@ import { RespondSupplierQuoteDto } from './dto/respond-supplier-quote.dto';
 export class SupplierQuotesService {
   private logger = new Logger(SupplierQuotesService.name);
 
+  async listActiveSuppliers() {
+    return this.prisma.supplier.findMany({
+      where: { isVerified: true, isActive: true },
+      select: { id: true, name: true },
+      orderBy: { name: 'asc' },
+    });
+  }
+
   constructor(
     private prisma: PrismaService,
     private audit: AuditService,
@@ -62,6 +70,7 @@ export class SupplierQuotesService {
     const request = await this.prisma.supplierQuoteRequest.create({
       data: {
         workshopId: workshop.id,
+        quotationId: dto.quotationId || null,
         partName: dto.partName,
         quantity: dto.quantity,
         supplierIds: dto.supplierIds,

@@ -5,11 +5,11 @@ import { Card, Button, Input } from '@/components/ui';
 import { api } from '@/lib/api';
 
 const clientNav = [
-  { label: 'Inicio', href: '/client' },
-  { label: 'Vehiculos', href: '/client/vehicles' },
-  { label: 'Servicios', href: '/client/services' },
-  { label: 'Facturas', href: '/client/invoices' },
-  { label: 'Mi perfil', href: '/client/profile' },
+  { label: 'Inicio', href: '/client', icon: 'home' },
+  { label: 'Vehiculos', href: '/client/vehicles', icon: 'car' },
+  { label: 'Servicios', href: '/client/services', icon: 'clipboard' },
+  { label: 'Facturas', href: '/client/invoices', icon: 'file-text' },
+  { label: 'Mi perfil', href: '/client/profile', icon: 'user' },
 ];
 
 const PLATE_REGEX = /^[A-Z]{3}\d{2}[A-Z0-9]$/i;
@@ -83,10 +83,11 @@ export function ClientVehicleNewPage() {
   }
 
   return (
+    
     <DashboardLayout roleName="Cliente" navItems={clientNav}>
       <h1 className="text-xl font-bold text-text-primary mb-4">Registrar vehiculo</h1>
 
-      <Card className="max-w-lg">
+      <Card className="max-w-2xl">
         <form onSubmit={handleSubmit} className="space-y-4">
           {apiError && (
             <div className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-btn p-3">
@@ -94,41 +95,45 @@ export function ClientVehicleNewPage() {
             </div>
           )}
 
-          <Input
-            label="Placa"
-            placeholder="ABC123"
-            value={form.plate}
-            error={formErrors.plate}
-            onChange={(e) => updateField('plate', e.target.value)}
-            maxLength={6}
-          />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Input
+              label="Placa"
+              placeholder="ABC123"
+              value={form.plate}
+              error={formErrors.plate}
+              onChange={(e) => updateField('plate', e.target.value)}
+              maxLength={6}
+            />
 
-          <Input
-            label="Marca"
-            placeholder="Chevrolet, Renault, Toyota..."
-            value={form.brand}
-            error={formErrors.brand}
-            onChange={(e) => updateField('brand', e.target.value)}
-          />
+            <Input
+              label="Marca"
+              placeholder="Chevrolet, Renault, Toyota..."
+              value={form.brand}
+              error={formErrors.brand}
+              onChange={(e) => updateField('brand', e.target.value)}
+            />
+          </div>
 
-          <Input
-            label="Modelo"
-            placeholder="Spark, Logan, Corolla..."
-            value={form.model}
-            error={formErrors.model}
-            onChange={(e) => updateField('model', e.target.value)}
-          />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Input
+              label="Modelo"
+              placeholder="Spark, Logan, Corolla..."
+              value={form.model}
+              error={formErrors.model}
+              onChange={(e) => updateField('model', e.target.value)}
+            />
 
-          <Input
-            label="Ano"
-            type="number"
-            placeholder={String(CURRENT_YEAR)}
-            min={1980}
-            max={CURRENT_YEAR + 1}
-            value={form.year}
-            error={formErrors.year}
-            onChange={(e) => updateField('year', e.target.value)}
-          />
+            <Input
+              label="Ano"
+              type="number"
+              placeholder={String(CURRENT_YEAR)}
+              min={1980}
+              max={CURRENT_YEAR + 1}
+              value={form.year}
+              error={formErrors.year}
+              onChange={(e) => updateField('year', e.target.value)}
+            />
+          </div>
 
           <Input
             label="Color"
@@ -154,5 +159,6 @@ export function ClientVehicleNewPage() {
         </form>
       </Card>
     </DashboardLayout>
+    
   );
 }

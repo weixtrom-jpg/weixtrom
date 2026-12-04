@@ -4,27 +4,28 @@ import { Card, Badge, Button, Input } from '@/components/ui';
 import { api } from '@/lib/api';
 
 const supplierNav = [
-  { label: 'Panel', href: '/supplier' },
-  { label: 'Catalogo', href: '/supplier/products' },
-  { label: 'Cotizaciones', href: '/supplier/quotes' },
+  { label: 'Panel', href: '/supplier', icon: 'home' },
+  { label: 'Catalogo', href: '/supplier/products', icon: 'package' },
+  { label: 'Cotizaciones', href: '/supplier/quotes', icon: 'file-text' },
 ];
 
 type QuoteStatus = 'PENDING' | 'PARTIALLY_RESPONDED' | 'FULLY_RESPONDED' | 'EXPIRED';
-type Availability = 'AVAILABLE' | 'UNAVAILABLE';
+// Removed Availability type - respond DTO only needs price + optional deliveryDays
 
 interface SupplierQuote {
   id: string;
-  requestId: string;
-  workshopName: string;
-  partDescription: string;
+  workshop?: { id: string; name: string };
+  partName: string;
+  quantity: number;
   status: QuoteStatus;
   expiresAt: string;
   createdAt: string;
-  response?: {
-    price: number;
-    availability: Availability;
-    notes?: string;
-  };
+  responses?: {
+    id: string;
+    price: number | string;
+    supplier: { id: string; name: string };
+    deliveryDays?: number;
+  }[];
 }
 
 interface PaginatedResponse {
@@ -37,11 +38,10 @@ interface PaginatedResponse {
 
 interface RespondFormData {
   price: string;
-  availability: Availability;
-  notes: string;
+  deliveryDays: string;
 }
 
-const EMPTY_RESPOND: RespondFormData = { price: '', availability: 'AVAILABLE', notes: '' };
+const EMPTY_RESPOND: RespondFormData = { price: '', deliveryDays: '' };
 
 const STATUS_BADGE: Record<QuoteStatus, { label: string; variant: 'warning' | 'info' | 'success' | 'default' }> = {
   PENDING: { label: 'Pendiente', variant: 'warning' },
@@ -79,6 +79,8 @@ export function SupplierQuotesPage() {
   const [respondForm, setRespondForm] = useState<RespondFormData>(EMPTY_RESPOND);
   const [respondErrors, setRespondErrors] = useState<Partial<Record<keyof RespondFormData, string>>>({});
   const [responding, setResponding] = useState(false);
+  const [myProducts, setMyProducts] = useState<{ id: string; name: string; price: number | string; stock: number }[]>([]);
+  const [selectedProductId, setSelectedProductId] = useState<string>('');
 
   const fetchQuotes = useCallback(async () => {
     setLoading(true);
@@ -106,10 +108,17 @@ export function SupplierQuotesPage() {
     setPage(1);
   }
 
-  function openRespondModal(quote: SupplierQuote) {
+  async function openRespondModal(quote: SupplierQuote) {
     setRespondQuote(quote);
     setRespondForm(EMPTY_RESPOND);
     setRespondErrors({});
+    setSelectedProductId('');
+    try {
+      const res = await api.get<{ data: { id: string; name: string; price: number | string; stock: number }[] }>('/products', { limit: '50', status: 'ACTIVE' });
+      setMyProducts(res.data || []);
+    } catch {
+      setMyProducts([]);
+    }
   }
 
   function closeRespondModal() {
@@ -121,7 +130,7 @@ export function SupplierQuotesPage() {
   function validateRespond(): boolean {
     const errors: Partial<Record<keyof RespondFormData, string>> = {};
     const price = parseFloat(respondForm.price);
-    if (respondForm.availability === 'AVAILABLE' && (isNaN(price) || price <= 0)) {
+    if (isNaN(price) || price <= 0) {
       errors.price = 'Precio invalido (debe ser > 0)';
     }
     setRespondErrors(errors);
@@ -133,17 +142,18 @@ export function SupplierQuotesPage() {
     setResponding(true);
     setError('');
     try {
-      const body: { price?: number; availability: Availability; notes?: string } = {
-        availability: respondForm.availability,
+      const body: { price: string; deliveryDays?: number; productId?: string } = {
+        price: parseFloat(respondForm.price).toFixed(2),
       };
-      if (respondForm.availability === 'AVAILABLE') {
-        body.price = parseFloat(parseFloat(respondForm.price).toFixed(2));
+      const days = parseInt(respondForm.deliveryDays, 10);
+      if (!isNaN(days) && days > 0) {
+        body.deliveryDays = days;
       }
-      if (respondForm.notes.trim()) {
-        body.notes = respondForm.notes.trim();
+      if (selectedProductId) {
+        body.productId = selectedProductId;
       }
 
-      await api.post(`/supplier-quotes/requests/${respondQuote.requestId}/respond`, body);
+      await api.post(`/supplier-quotes/requests/${respondQuote.id}/respond`, body);
       closeRespondModal();
       fetchQuotes();
     } catch (err) {
@@ -158,6 +168,7 @@ export function SupplierQuotesPage() {
   }
 
   return (
+    
     <DashboardLayout roleName="Admin. Proveedor" navItems={supplierNav}>
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
         <h1 className="text-xl font-bold text-text-primary">Solicitudes de cotizacion</h1>
@@ -210,19 +221,17 @@ export function SupplierQuotesPage() {
                     const badge = STATUS_BADGE[q.status];
                     return (
                       <tr key={q.id} className="border-b border-surface-border last:border-b-0 hover:bg-surface-muted/30 transition-colors">
-                        <td className="px-4 py-3 text-text-primary font-medium">{q.workshopName}</td>
-                        <td className="px-4 py-3 text-text-secondary">{truncate(q.partDescription, 50)}</td>
+                        <td className="px-4 py-3 text-text-primary font-medium">{q.workshop?.name || 'Taller'}</td>
+                        <td className="px-4 py-3 text-text-secondary">{truncate(q.partName || '', 50)}</td>
                         <td className="px-4 py-3"><Badge variant={badge.variant}>{badge.label}</Badge></td>
                         <td className="px-4 py-3 text-text-secondary text-xs">{formatDate(q.createdAt)}</td>
                         <td className="px-4 py-3 text-text-secondary text-xs">{formatDate(q.expiresAt)}</td>
                         <td className="px-4 py-3 text-right">
-                          {q.status === 'PENDING' ? (
+                          {q.status === 'PENDING' && (!q.responses || q.responses.length === 0) ? (
                             <Button size="sm" onClick={() => openRespondModal(q)}>Responder</Button>
-                          ) : q.response ? (
+                          ) : q.responses && q.responses.length > 0 ? (
                             <span className="text-xs text-text-secondary">
-                              {q.response.availability === 'AVAILABLE'
-                                ? formatPrice(q.response.price)
-                                : 'No disponible'}
+                              {formatPrice(Number(q.responses[0].price))}
                             </span>
                           ) : (
                             <span className="text-xs text-text-secondary">-</span>
@@ -243,8 +252,8 @@ export function SupplierQuotesPage() {
                   <div key={q.id} className="p-4 space-y-2">
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <p className="text-sm font-medium text-text-primary">{q.workshopName}</p>
-                        <p className="text-xs text-text-secondary">{truncate(q.partDescription, 60)}</p>
+                        <p className="text-sm font-medium text-text-primary">{q.workshop?.name || 'Taller'}</p>
+                        <p className="text-xs text-text-secondary">{truncate(q.partName || '', 60)}</p>
                       </div>
                       <Badge variant={badge.variant}>{badge.label}</Badge>
                     </div>
@@ -252,14 +261,11 @@ export function SupplierQuotesPage() {
                       <span>{formatDate(q.createdAt)}</span>
                       <span>Expira: {formatDate(q.expiresAt)}</span>
                     </div>
-                    {q.status === 'PENDING' ? (
+                    {q.status === 'PENDING' && (!q.responses || q.responses.length === 0) ? (
                       <Button size="sm" onClick={() => openRespondModal(q)} className="w-full">Responder</Button>
-                    ) : q.response ? (
+                    ) : q.responses && q.responses.length > 0 ? (
                       <div className="text-sm text-text-secondary">
-                        Respuesta: {q.response.availability === 'AVAILABLE'
-                          ? formatPrice(q.response.price)
-                          : 'No disponible'}
-                        {q.response.notes && <p className="text-xs mt-1">Nota: {q.response.notes}</p>}
+                        Respuesta: {formatPrice(Number(q.responses[0].price))}
                       </div>
                     ) : null}
                   </div>
@@ -286,44 +292,56 @@ export function SupplierQuotesPage() {
           <div className="relative bg-white rounded-card border border-surface-border shadow-lg w-full max-w-md p-6 space-y-4">
             <h2 className="text-lg font-bold text-text-primary">Responder cotizacion</h2>
             <div className="text-sm text-text-secondary space-y-1">
-              <p><span className="font-medium text-text-primary">Taller:</span> {respondQuote.workshopName}</p>
-              <p><span className="font-medium text-text-primary">Repuesto:</span> {respondQuote.partDescription}</p>
+              <p><span className="font-medium text-text-primary">Taller:</span> {respondQuote.workshop?.name || 'Taller'}</p>
+              <p><span className="font-medium text-text-primary">Repuesto:</span> {respondQuote.partName}</p>
+              <p><span className="font-medium text-text-primary">Cantidad:</span> {respondQuote.quantity}</p>
             </div>
-            <div className="space-y-1">
-              <label className="block text-sm font-medium text-text-primary">Disponibilidad</label>
-              <select
-                value={respondForm.availability}
-                onChange={(e) => setRespondForm((prev) => ({ ...prev, availability: e.target.value as Availability }))}
-                className="w-full px-3 py-2 min-h-[44px] rounded-btn border border-surface-border text-text-primary text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-orange/50"
-              >
-                <option value="AVAILABLE">Disponible</option>
-                <option value="UNAVAILABLE">No disponible</option>
-              </select>
-            </div>
-            {respondForm.availability === 'AVAILABLE' && (
-              <Input
-                label="Precio"
-                type="number"
-                step="0.01"
-                min="0"
-                value={respondForm.price}
-                error={respondErrors.price}
-                onChange={(e) => {
-                  setRespondForm((prev) => ({ ...prev, price: e.target.value }));
-                  if (respondErrors.price) setRespondErrors((prev) => ({ ...prev, price: undefined }));
-                }}
-              />
+            {myProducts.length > 0 && (
+              <div className="space-y-1">
+                <label className="block text-sm font-medium text-text-primary">Seleccionar de mi catalogo</label>
+                <select
+                  value={selectedProductId}
+                  onChange={(e) => {
+                    const pid = e.target.value;
+                    setSelectedProductId(pid);
+                    if (pid) {
+                      const prod = myProducts.find((p) => p.id === pid);
+                      if (prod) setRespondForm((prev) => ({ ...prev, price: String(Number(prod.price)) }));
+                    }
+                  }}
+                  className="w-full px-3 py-2 min-h-[44px] rounded-btn border border-surface-border text-text-primary text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-orange/50"
+                >
+                  <option value="">-- Precio manual --</option>
+                  {myProducts.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name} — {formatPrice(Number(p.price))} (stock: {p.stock})
+                    </option>
+                  ))}
+                </select>
+              </div>
             )}
-            <div className="space-y-1">
-              <label className="block text-sm font-medium text-text-primary">Notas (opcional)</label>
-              <textarea
-                value={respondForm.notes}
-                onChange={(e) => setRespondForm((prev) => ({ ...prev, notes: e.target.value }))}
-                rows={2}
-                className="w-full px-3 py-2 rounded-btn border border-surface-border text-text-primary placeholder:text-text-secondary/50 text-sm focus:outline-none focus:ring-2 focus:ring-brand-orange/50 focus:border-brand-orange resize-none"
-                placeholder="Tiempo de entrega, condiciones, etc."
-              />
-            </div>
+            <Input
+              label="Precio (COP)"
+              type="number"
+              step="0.01"
+              min="0"
+              value={respondForm.price}
+              error={respondErrors.price}
+              onChange={(e) => {
+                setRespondForm((prev) => ({ ...prev, price: e.target.value }));
+                if (respondErrors.price) setRespondErrors((prev) => ({ ...prev, price: undefined }));
+              }}
+              placeholder="Ej: 150000"
+            />
+            <Input
+              label="Dias de entrega (opcional)"
+              type="number"
+              min="1"
+              step="1"
+              value={respondForm.deliveryDays}
+              onChange={(e) => setRespondForm((prev) => ({ ...prev, deliveryDays: e.target.value }))}
+              placeholder="Ej: 3"
+            />
             <div className="flex justify-end gap-2 pt-2">
               <Button variant="outline" size="sm" onClick={closeRespondModal} disabled={responding}>Cancelar</Button>
               <Button size="sm" loading={responding} onClick={handleRespond}>Enviar respuesta</Button>
@@ -332,5 +350,6 @@ export function SupplierQuotesPage() {
         </div>
       )}
     </DashboardLayout>
+    
   );
 }

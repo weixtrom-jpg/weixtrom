@@ -15,15 +15,17 @@ import { LegalObligationsModule } from './legal-obligations/legal-obligations.mo
 import { DiagnosticsModule } from './diagnostics/diagnostics.module';
 import { AdminModule } from './admin/admin.module';
 import { SupplierQuotesModule } from './supplier-quotes/supplier-quotes.module';
+import { WorkOrdersModule } from './work-orders/work-orders.module';
 import { ProductsModule } from './products/products.module';
 import { QuotationsModule } from './quotations/quotations.module';
+import { ReportsModule } from './reports/reports.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     ScheduleModule.forRoot(),
-    // S1: Rate limiting global — 60 req/min por IP
-    ThrottlerModule.forRoot([{ ttl: 60000, limit: 60 }]),
+    // S1: Rate limiting global — 300 req/min por IP (relajado para demo)
+    ThrottlerModule.forRoot([{ ttl: 60000, limit: 300 }]),
     PrismaModule,
     AuditModule,
     NotificationsModule,
@@ -37,6 +39,8 @@ import { QuotationsModule } from './quotations/quotations.module';
     ProductsModule,
     QuotationsModule,
     SupplierQuotesModule,
+    WorkOrdersModule,
+    ReportsModule,
   ],
   controllers: [HealthController],
   providers: [

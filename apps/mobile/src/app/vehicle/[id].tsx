@@ -6,7 +6,6 @@ import {
   ScrollView,
   TouchableOpacity,
   ActivityIndicator,
-  Alert,
   Modal,
   TextInput,
   Platform,
@@ -16,6 +15,8 @@ import {
 import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { api } from '../../lib/api';
+import { useModal } from '../../contexts/ModalContext';
+import { colors, typography, radii, shadows, sizes, spacing } from '../../theme/tokens';
 
 // ─── Types ──────────────────────────────────────────
 
@@ -126,11 +127,11 @@ function getObligationStatus(expiryDate: string): 'valid' | 'warning' | 'expired
 function getObligationStatusConfig(status: 'valid' | 'warning' | 'expired') {
   switch (status) {
     case 'valid':
-      return { label: 'Vigente', bg: '#DCFCE7', color: '#16A34A' };
+      return { label: 'Vigente', bg: colors.badgeGreen.bg, color: colors.badgeGreen.fg };
     case 'warning':
-      return { label: 'Proximo a vencer', bg: '#FEF3C7', color: '#D97706' };
+      return { label: 'Proximo a vencer', bg: colors.badgeAmber.bg, color: colors.badgeAmber.fg };
     case 'expired':
-      return { label: 'Vencido', bg: '#FEE2E2', color: '#DC2626' };
+      return { label: 'Vencido', bg: colors.badgeRed.bg, color: colors.badgeRed.fg };
   }
 }
 
@@ -150,6 +151,7 @@ type ActiveTab = 'history' | 'obligations';
 export default function VehicleDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const { showAlert, showConfirm } = useModal();
 
   // Vehicle
   const [vehicle, setVehicle] = useState<Vehicle | null>(null);
@@ -266,31 +268,24 @@ export default function VehicleDetail() {
     if (!vehicle) return;
 
     const action = vehicle.status === 'ACTIVE' ? 'inactivar' : 'reactivar';
-    Alert.alert(
+    showConfirm(
       `${vehicle.status === 'ACTIVE' ? 'Inactivar' : 'Reactivar'} vehiculo`,
       `Estas seguro de que deseas ${action} este vehiculo?`,
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        {
-          text: vehicle.status === 'ACTIVE' ? 'Inactivar' : 'Reactivar',
-          style: vehicle.status === 'ACTIVE' ? 'destructive' : 'default',
-          onPress: async () => {
-            setIsTogglingStatus(true);
-            try {
-              const endpoint = vehicle.status === 'ACTIVE'
-                ? `/vehicles/${id}/inactivate`
-                : `/vehicles/${id}/activate`;
-              const updated = await api.patch<Vehicle>(endpoint);
-              setVehicle(updated);
-            } catch (err) {
-              const msg = err instanceof Error ? err.message : 'Error al cambiar estado';
-              Alert.alert('Error', msg);
-            } finally {
-              setIsTogglingStatus(false);
-            }
-          },
-        },
-      ],
+      async () => {
+        setIsTogglingStatus(true);
+        try {
+          const endpoint = vehicle.status === 'ACTIVE'
+            ? `/vehicles/${id}/inactivate`
+            : `/vehicles/${id}/activate`;
+          const updated = await api.patch<Vehicle>(endpoint);
+          setVehicle(updated);
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : 'Error al cambiar estado';
+          showAlert('Error', msg);
+        } finally {
+          setIsTogglingStatus(false);
+        }
+      },
     );
   }, [vehicle, id]);
 
@@ -362,25 +357,19 @@ export default function VehicleDetail() {
   }
 
   function handleDeleteObligation(obligation: LegalObligation) {
-    Alert.alert(
+    showConfirm(
       'Eliminar obligacion',
       `Deseas eliminar la obligacion ${getObligationLabel(obligation.type)}?`,
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        {
-          text: 'Eliminar',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await api.delete(`/vehicles/${id}/legal-obligations/${obligation.id}`);
-              await loadObligations();
-            } catch (err) {
-              const msg = err instanceof Error ? err.message : 'Error al eliminar';
-              Alert.alert('Error', msg);
-            }
-          },
-        },
-      ],
+      async () => {
+        try {
+          await api.delete(`/vehicles/${id}/legal-obligations/${obligation.id}`);
+          await loadObligations();
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : 'Error al eliminar';
+          showAlert('Error', msg);
+        }
+      },
+      'Eliminar',
     );
   }
 
@@ -389,7 +378,7 @@ export default function VehicleDetail() {
   if (isLoading) {
     return (
       <View style={styles.centered}>
-        <ActivityIndicator size="large" color="#1F3864" />
+        <ActivityIndicator size="large" color={colors.navy} />
       </View>
     );
   }
@@ -417,17 +406,22 @@ export default function VehicleDetail() {
           <RefreshControl
             refreshing={isRefreshing}
             onRefresh={handleRefresh}
-            tintColor="#1F3864"
-            colors={['#1F3864']}
+            tintColor={colors.navy}
+            colors={[colors.navy]}
           />
         }
       >
         {/* ── Vehicle Header ── */}
         <View style={styles.headerCard}>
           <View style={styles.headerRow}>
-            <View style={styles.plateSection}>
-              <Ionicons name="car-sport" size={24} color="#1F3864" />
-              <Text style={styles.headerPlate}>{vehicle.plate}</Text>
+            <View style={styles.headerInfo}>
+              <Text style={styles.headerBrandModel}>
+                {vehicle.brand} {vehicle.model}
+              </Text>
+              <Text style={styles.headerDetails}>
+                {vehicle.year}
+                {vehicle.color ? ` - ${vehicle.color}` : ''}
+              </Text>
             </View>
             <View
               style={[
@@ -446,13 +440,10 @@ export default function VehicleDetail() {
             </View>
           </View>
 
-          <Text style={styles.headerBrandModel}>
-            {vehicle.brand} {vehicle.model}
-          </Text>
-          <Text style={styles.headerDetails}>
-            {vehicle.year}
-            {vehicle.color ? ` - ${vehicle.color}` : ''}
-          </Text>
+          {/* Plate pill */}
+          <View style={styles.platePill}>
+            <Text style={styles.platePillText}>{vehicle.plate}</Text>
+          </View>
 
           {/* Action buttons */}
           <View style={styles.actionRow}>
@@ -527,7 +518,7 @@ export default function VehicleDetail() {
             </ScrollView>
 
             {isLoadingHistory ? (
-              <ActivityIndicator size="small" color="#1F3864" style={styles.sectionLoader} />
+              <ActivityIndicator size="small" color={colors.navy} style={styles.sectionLoader} />
             ) : history.length === 0 ? (
               <View style={styles.emptySection}>
                 <Ionicons name="time-outline" size={40} color="#D1D5DB" />
@@ -543,7 +534,7 @@ export default function VehicleDetail() {
                     {index < history.length - 1 && <View style={styles.timelineLine} />}
                     {/* Icon circle */}
                     <View style={styles.timelineIcon}>
-                      <Ionicons name={getHistoryIcon(event.type)} size={16} color="#1F3864" />
+                      <Ionicons name={getHistoryIcon(event.type)} size={16} color={colors.navy} />
                     </View>
                     {/* Content */}
                     <View style={styles.timelineContent}>
@@ -571,7 +562,7 @@ export default function VehicleDetail() {
                     disabled={isLoadingMoreHistory}
                   >
                     {isLoadingMoreHistory ? (
-                      <ActivityIndicator size="small" color="#1F3864" />
+                      <ActivityIndicator size="small" color={colors.navy} />
                     ) : (
                       <Text style={styles.loadMoreText}>Cargar mas</Text>
                     )}
@@ -586,7 +577,7 @@ export default function VehicleDetail() {
         {activeTab === 'obligations' && (
           <View style={styles.sectionContent}>
             {isLoadingObligations ? (
-              <ActivityIndicator size="small" color="#1F3864" style={styles.sectionLoader} />
+              <ActivityIndicator size="small" color={colors.navy} style={styles.sectionLoader} />
             ) : obligations.length === 0 ? (
               <View style={styles.emptySection}>
                 <MaterialCommunityIcons name="shield-check-outline" size={40} color="#D1D5DB" />
@@ -602,11 +593,13 @@ export default function VehicleDetail() {
                   <View key={obl.id} style={styles.obligationCard}>
                     <View style={styles.obligationHeader}>
                       <View style={styles.obligationInfo}>
-                        <MaterialCommunityIcons
-                          name={getObligationIcon(obl.type)}
-                          size={24}
-                          color="#1F3864"
-                        />
+                        <View style={styles.obligationIconBox}>
+                          <MaterialCommunityIcons
+                            name={getObligationIcon(obl.type)}
+                            size={20}
+                            color={colors.navy}
+                          />
+                        </View>
                         <View style={styles.obligationTextGroup}>
                           <Text style={styles.obligationTitle}>
                             {getObligationLabel(obl.type)}
@@ -631,7 +624,7 @@ export default function VehicleDetail() {
                           setObligationError(null);
                         }}
                       >
-                        <Ionicons name="refresh" size={16} color="#1F3864" />
+                        <Ionicons name="refresh" size={16} color={colors.navy} />
                         <Text style={styles.obligationActionText}>Renovar</Text>
                       </TouchableOpacity>
                       <TouchableOpacity
@@ -658,7 +651,7 @@ export default function VehicleDetail() {
                 setObligationError(null);
               }}
             >
-              <Ionicons name="add-circle" size={20} color="#FF6B35" />
+              <Ionicons name="add-circle" size={20} color={colors.orange} />
               <Text style={styles.addObligationText}>Agregar obligacion</Text>
             </TouchableOpacity>
           </View>
@@ -713,7 +706,7 @@ export default function VehicleDetail() {
               value={obligationDate}
               onChangeText={setObligationDate}
               placeholder="AAAA-MM-DD"
-              placeholderTextColor="#9CA3AF"
+              placeholderTextColor={colors.textMuted}
               keyboardType="numbers-and-punctuation"
               maxLength={10}
             />
@@ -767,7 +760,7 @@ export default function VehicleDetail() {
               value={obligationDate}
               onChangeText={setObligationDate}
               placeholder="AAAA-MM-DD"
-              placeholderTextColor="#9CA3AF"
+              placeholderTextColor={colors.textMuted}
               keyboardType="numbers-and-punctuation"
               maxLength={10}
             />
@@ -801,16 +794,17 @@ export default function VehicleDetail() {
 // ─── Styles ─────────────────────────────────────────
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F7F8FA' },
+  container: { flex: 1, backgroundColor: colors.bg },
   scrollContent: { paddingBottom: 32 },
   centered: {
     flex: 1,
-    backgroundColor: '#F7F8FA',
+    backgroundColor: colors.bg,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 32,
   },
   errorText: {
+    fontFamily: typography.regular,
     fontSize: 14,
     color: '#EF4444',
     textAlign: 'center',
@@ -818,70 +812,106 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   retryButton: {
-    backgroundColor: '#1F3864',
+    backgroundColor: colors.navy,
     paddingHorizontal: 20,
     paddingVertical: 10,
-    borderRadius: 8,
-    minHeight: 44,
+    borderRadius: radii.button,
+    minHeight: sizes.inputHeight,
     justifyContent: 'center',
   },
-  retryButtonText: { color: '#fff', fontWeight: '600', fontSize: 14 },
+  retryButtonText: {
+    color: colors.white,
+    fontFamily: typography.semiBold,
+    fontSize: 14,
+  },
 
   // Header card
   headerCard: {
-    backgroundColor: '#fff',
-    margin: 16,
+    backgroundColor: colors.white,
+    margin: spacing.lg,
     marginBottom: 0,
-    borderRadius: 12,
-    padding: 16,
+    borderRadius: radii.card,
+    padding: 18,
     borderWidth: 1,
-    borderColor: '#E2E6ED',
+    borderColor: colors.border,
+    ...shadows.card,
   },
   headerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: spacing.sm,
+  },
+  headerInfo: { flex: 1, marginRight: 12 },
+  headerBrandModel: {
+    fontFamily: typography.bold,
+    fontSize: 24,
+    color: colors.textPrimary,
+    marginBottom: 2,
+  },
+  headerDetails: {
+    fontFamily: typography.regular,
+    fontSize: 14,
+    color: colors.textSecondary,
+  },
+
+  platePill: {
+    alignSelf: 'flex-start',
+    backgroundColor: colors.navy,
+    borderRadius: radii.pill,
+    paddingHorizontal: 10,
+    height: 26,
+    justifyContent: 'center',
+    marginTop: spacing.sm,
+  },
+  platePillText: {
+    fontFamily: typography.monoBold,
+    fontSize: 12,
+    color: colors.white,
+    letterSpacing: 1,
+  },
+
+  statusBadge: {
+    paddingHorizontal: 10,
+    height: 24,
+    borderRadius: radii.pill,
+    justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 8,
   },
-  plateSection: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  headerPlate: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: '#1F3864',
-    letterSpacing: 1.5,
+  statusActive: { backgroundColor: colors.badgeGreen.bg },
+  statusInactive: { backgroundColor: colors.badgeGray.bg },
+  statusText: {
+    fontSize: 12,
+    fontFamily: typography.semiBold,
   },
-  headerBrandModel: { fontSize: 16, fontWeight: '500', color: '#111827', marginBottom: 2 },
-  headerDetails: { fontSize: 14, color: '#6B7280' },
+  statusActiveText: { color: colors.badgeGreen.fg },
+  statusInactiveText: { color: colors.badgeGray.fg },
 
-  statusBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12 },
-  statusActive: { backgroundColor: '#DCFCE7' },
-  statusInactive: { backgroundColor: '#F3F4F6' },
-  statusText: { fontSize: 12, fontWeight: '600' },
-  statusActiveText: { color: '#16A34A' },
-  statusInactiveText: { color: '#6B7280' },
-
-  actionRow: { flexDirection: 'row', marginTop: 16, gap: 12 },
+  actionRow: { flexDirection: 'row', marginTop: spacing.lg, gap: 12 },
   actionButton: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 8,
-    minHeight: 44,
+    height: sizes.inputHeight,
+    borderRadius: radii.button,
   },
   actionDestructive: { backgroundColor: '#EF4444' },
-  actionPositive: { backgroundColor: '#16A34A' },
+  actionPositive: { backgroundColor: colors.success },
   actionDisabled: { opacity: 0.5 },
-  actionButtonText: { color: '#fff', fontWeight: '600', fontSize: 14 },
+  actionButtonText: {
+    color: colors.white,
+    fontFamily: typography.semiBold,
+    fontSize: 14,
+  },
 
   // Tabs
   tabRow: {
     flexDirection: 'row',
-    marginHorizontal: 16,
-    marginTop: 16,
-    backgroundColor: '#E2E6ED',
-    borderRadius: 8,
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.lg,
+    backgroundColor: colors.border,
+    borderRadius: radii.button,
     padding: 4,
   },
   tab: {
@@ -889,37 +919,49 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     alignItems: 'center',
     borderRadius: 6,
-    minHeight: 44,
+    minHeight: sizes.inputHeight,
     justifyContent: 'center',
   },
-  tabActive: { backgroundColor: '#fff' },
-  tabText: { fontSize: 13, fontWeight: '500', color: '#6B7280' },
-  tabTextActive: { color: '#1F3864', fontWeight: '600' },
+  tabActive: { backgroundColor: colors.white },
+  tabText: {
+    fontSize: 13,
+    fontFamily: typography.medium,
+    color: colors.textSecondary,
+  },
+  tabTextActive: {
+    color: colors.navy,
+    fontFamily: typography.semiBold,
+  },
 
   // Section content
-  sectionContent: { margin: 16 },
+  sectionContent: { margin: spacing.lg },
   sectionLoader: { marginTop: 32 },
 
   // Chips
-  chipScroll: { marginBottom: 16 },
-  chipContainer: { gap: 8 },
+  chipScroll: { marginBottom: spacing.lg },
+  chipContainer: { gap: spacing.sm },
   chip: {
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 20,
-    backgroundColor: '#E2E6ED',
-    minHeight: 44,
+    backgroundColor: colors.border,
+    minHeight: sizes.inputHeight,
     justifyContent: 'center',
   },
-  chipActive: { backgroundColor: '#1F3864' },
-  chipText: { fontSize: 13, color: '#374151', fontWeight: '500' },
-  chipTextActive: { color: '#fff' },
+  chipActive: { backgroundColor: colors.navy },
+  chipText: {
+    fontSize: 13,
+    color: colors.textLabel,
+    fontFamily: typography.medium,
+  },
+  chipTextActive: { color: colors.white },
 
   // Empty section
   emptySection: { alignItems: 'center', paddingVertical: 40 },
   emptySectionText: {
+    fontFamily: typography.regular,
     fontSize: 14,
-    color: '#6B7280',
+    color: colors.textSecondary,
     textAlign: 'center',
     marginTop: 12,
   },
@@ -927,7 +969,7 @@ const styles = StyleSheet.create({
   // Timeline
   timelineItem: {
     flexDirection: 'row',
-    marginBottom: 16,
+    marginBottom: spacing.lg,
     position: 'relative',
   },
   timelineLine: {
@@ -936,13 +978,13 @@ const styles = StyleSheet.create({
     top: 38,
     bottom: -16,
     width: 2,
-    backgroundColor: '#E2E6ED',
+    backgroundColor: colors.border,
   },
   timelineIcon: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#EFF6FF',
+    backgroundColor: colors.badgeNavy.bg,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 12,
@@ -950,41 +992,60 @@ const styles = StyleSheet.create({
   timelineContent: { flex: 1 },
   timelineType: {
     fontSize: 11,
-    fontWeight: '600',
-    color: '#1F3864',
+    fontFamily: typography.semiBold,
+    color: colors.navy,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
     marginBottom: 2,
   },
-  timelineTitle: { fontSize: 14, color: '#111827', marginBottom: 4 },
-  timelineMeta: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  timelineDate: { fontSize: 12, color: '#6B7280' },
-  timelineStatusBadge: {
-    backgroundColor: '#F3F4F6',
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 8,
+  timelineTitle: {
+    fontFamily: typography.regular,
+    fontSize: 14,
+    color: colors.textPrimary,
+    marginBottom: 4,
   },
-  timelineStatusText: { fontSize: 11, color: '#6B7280', fontWeight: '500' },
+  timelineMeta: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  timelineDate: {
+    fontFamily: typography.mono,
+    fontSize: 12,
+    color: colors.textSecondary,
+  },
+  timelineStatusBadge: {
+    backgroundColor: colors.badgeGray.bg,
+    paddingHorizontal: 8,
+    height: 22,
+    borderRadius: radii.pill,
+    justifyContent: 'center',
+  },
+  timelineStatusText: {
+    fontSize: 11,
+    color: colors.badgeGray.fg,
+    fontFamily: typography.semiBold,
+  },
 
   // Load more
   loadMoreButton: {
     alignItems: 'center',
     paddingVertical: 12,
-    marginTop: 8,
-    minHeight: 44,
+    marginTop: spacing.sm,
+    minHeight: sizes.inputHeight,
     justifyContent: 'center',
   },
-  loadMoreText: { fontSize: 14, color: '#1F3864', fontWeight: '600' },
+  loadMoreText: {
+    fontSize: 14,
+    color: colors.navy,
+    fontFamily: typography.semiBold,
+  },
 
   // Obligation card
   obligationCard: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    padding: 16,
+    backgroundColor: colors.white,
+    borderRadius: radii.card,
+    padding: 18,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: '#E2E6ED',
+    borderColor: colors.border,
+    ...shadows.card,
   },
   obligationHeader: {
     flexDirection: 'row',
@@ -992,27 +1053,57 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
   },
   obligationInfo: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 },
+  obligationIconBox: {
+    width: sizes.iconBoxSmall,
+    height: sizes.iconBoxSmall,
+    borderRadius: radii.iconBox,
+    backgroundColor: colors.badgeNavy.bg,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   obligationTextGroup: { flex: 1 },
-  obligationTitle: { fontSize: 15, fontWeight: '600', color: '#111827' },
-  obligationDate: { fontSize: 13, color: '#6B7280', marginTop: 2 },
-  obligationBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, marginLeft: 8 },
-  obligationBadgeText: { fontSize: 11, fontWeight: '600' },
+  obligationTitle: {
+    fontFamily: typography.semiBold,
+    fontSize: 15,
+    color: colors.textPrimary,
+  },
+  obligationDate: {
+    fontFamily: typography.mono,
+    fontSize: 13,
+    color: colors.textSecondary,
+    marginTop: 2,
+  },
+  obligationBadge: {
+    paddingHorizontal: 10,
+    height: 24,
+    borderRadius: radii.pill,
+    marginLeft: 8,
+    justifyContent: 'center',
+  },
+  obligationBadgeText: {
+    fontSize: 12,
+    fontFamily: typography.semiBold,
+  },
   obligationActions: {
     flexDirection: 'row',
     marginTop: 12,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: '#F3F4F6',
+    borderTopColor: colors.borderLight,
     gap: 16,
   },
   obligationActionBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    minHeight: 44,
+    minHeight: sizes.inputHeight,
     paddingVertical: 8,
   },
-  obligationActionText: { fontSize: 13, fontWeight: '600', color: '#1F3864' },
+  obligationActionText: {
+    fontSize: 13,
+    fontFamily: typography.semiBold,
+    color: colors.navy,
+  },
 
   // Add obligation
   addObligationButton: {
@@ -1020,15 +1111,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    paddingVertical: 14,
+    height: sizes.buttonHeight,
     marginTop: 4,
     borderWidth: 1,
-    borderColor: '#FF6B35',
-    borderRadius: 8,
+    borderColor: colors.orange,
+    borderRadius: radii.button,
     borderStyle: 'dashed',
-    minHeight: 48,
   },
-  addObligationText: { fontSize: 15, fontWeight: '600', color: '#FF6B35' },
+  addObligationText: {
+    fontSize: 15,
+    fontFamily: typography.semiBold,
+    color: colors.orange,
+  },
 
   // Modal
   modalOverlay: {
@@ -1037,62 +1131,97 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   modalContent: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.white,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
-    padding: 24,
+    padding: spacing.xxl,
     paddingBottom: 40,
   },
-  modalTitle: { fontSize: 18, fontWeight: '700', color: '#111827', marginBottom: 16 },
-  modalLabel: { fontSize: 14, fontWeight: '600', color: '#374151', marginBottom: 8, marginTop: 12 },
-  modalInput: {
-    backgroundColor: '#F7F8FA',
-    borderWidth: 1,
-    borderColor: '#E2E6ED',
-    borderRadius: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 16,
-    color: '#111827',
-    minHeight: 44,
+  modalTitle: {
+    fontFamily: typography.bold,
+    fontSize: 18,
+    color: colors.textPrimary,
+    marginBottom: spacing.lg,
   },
-  modalError: { color: '#DC2626', fontSize: 13, marginBottom: 8, backgroundColor: '#FEF2F2', padding: 10, borderRadius: 8 },
-  modalButtons: { flexDirection: 'row', gap: 12, marginTop: 24 },
+  modalLabel: {
+    fontFamily: typography.semiBold,
+    fontSize: 13,
+    color: colors.textLabel,
+    marginBottom: spacing.sm,
+    marginTop: 12,
+  },
+  modalInput: {
+    backgroundColor: colors.bg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radii.input,
+    paddingHorizontal: 14,
+    height: sizes.inputHeight,
+    fontFamily: typography.mono,
+    fontSize: 14,
+    color: colors.textPrimary,
+  },
+  modalError: {
+    color: '#DC2626',
+    fontFamily: typography.regular,
+    fontSize: 13,
+    marginBottom: spacing.sm,
+    backgroundColor: colors.errorBg,
+    padding: 10,
+    borderRadius: radii.input,
+  },
+  modalButtons: { flexDirection: 'row', gap: 12, marginTop: spacing.xxl },
   modalCancelBtn: {
     flex: 1,
-    paddingVertical: 12,
-    borderRadius: 8,
+    height: sizes.buttonHeight,
+    borderRadius: radii.button,
     borderWidth: 1,
-    borderColor: '#E2E6ED',
+    borderColor: colors.border,
     alignItems: 'center',
-    minHeight: 44,
     justifyContent: 'center',
   },
-  modalCancelText: { color: '#6B7280', fontWeight: '600', fontSize: 14 },
+  modalCancelText: {
+    color: colors.textPrimary,
+    fontFamily: typography.semiBold,
+    fontSize: 14,
+  },
   modalSaveBtn: {
     flex: 1,
-    paddingVertical: 12,
-    borderRadius: 8,
-    backgroundColor: '#FF6B35',
+    height: sizes.buttonHeight,
+    borderRadius: radii.button,
+    backgroundColor: colors.orange,
     alignItems: 'center',
-    minHeight: 44,
     justifyContent: 'center',
+    ...shadows.buttonOrange,
   },
-  modalSaveText: { color: '#fff', fontWeight: '600', fontSize: 14 },
+  modalSaveText: {
+    color: colors.white,
+    fontFamily: typography.semiBold,
+    fontSize: 14,
+  },
 
   // Type picker
   typePickerRow: { flexDirection: 'row', gap: 8 },
   typePicker: {
     flex: 1,
-    paddingVertical: 10,
-    borderRadius: 8,
+    height: sizes.inputHeight,
+    borderRadius: radii.button,
     borderWidth: 1,
-    borderColor: '#E2E6ED',
+    borderColor: colors.border,
     alignItems: 'center',
-    minHeight: 44,
     justifyContent: 'center',
   },
-  typePickerActive: { borderColor: '#1F3864', backgroundColor: '#EFF6FF' },
-  typePickerText: { fontSize: 13, fontWeight: '500', color: '#6B7280' },
-  typePickerTextActive: { color: '#1F3864', fontWeight: '600' },
+  typePickerActive: {
+    borderColor: colors.navy,
+    backgroundColor: '#F4F6FA',
+  },
+  typePickerText: {
+    fontSize: 13,
+    fontFamily: typography.medium,
+    color: colors.textSecondary,
+  },
+  typePickerTextActive: {
+    color: colors.navy,
+    fontFamily: typography.semiBold,
+  },
 });

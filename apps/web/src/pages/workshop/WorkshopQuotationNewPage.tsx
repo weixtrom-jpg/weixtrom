@@ -1,17 +1,9 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { DashboardLayout } from '@/layouts';
-import { Card, Button, Input } from '@/components/ui';
+import { Card, Input } from '@/components/ui';
 import { api } from '@/lib/api';
-
-const workshopNav = [
-  { label: 'Panel', href: '/workshop' },
-  { label: 'Solicitudes', href: '/workshop/requests' },
-  { label: 'Cotizaciones', href: '/workshop/quotations' },
-  { label: 'Ordenes', href: '/workshop/orders' },
-  { label: 'Facturas', href: '/workshop/invoices' },
-  { label: 'Tecnicos', href: '/workshop/technicians' },
-];
+import { workshopNav } from '@/constants/workshop-nav';
 
 interface DiagnosticOption {
   id: string;
@@ -89,17 +81,29 @@ export function WorkshopQuotationNewPage() {
     }
   }
 
+  const sectionNumber = (n: number) => (
+    <div className="w-8 h-8 rounded-full bg-brand-navy text-white text-sm font-bold flex items-center justify-center shrink-0">
+      {n}
+    </div>
+  );
+
   return (
     <DashboardLayout roleName="Admin. Taller" navItems={workshopNav}>
-      <div className="mb-4">
-        <Button variant="ghost" size="sm" onClick={() => navigate('/workshop/quotations')}>
-          &larr; Volver a cotizaciones
-        </Button>
-      </div>
+      {/* Back link */}
+      <button
+        onClick={() => navigate('/workshop/quotations')}
+        className="flex items-center gap-1.5 text-[13px] font-medium text-brand-navy hover:text-brand-orange transition-colors mb-4"
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4">
+          <line x1="19" y1="12" x2="5" y2="12" />
+          <polyline points="12 19 5 12 12 5" />
+        </svg>
+        Volver a cotizaciones
+      </button>
 
-      <div className="max-w-2xl">
+      <div>
         <Card>
-          <h1 className="text-xl font-bold text-text-primary mb-6">Nueva cotizacion</h1>
+          <h1 className="text-[24px] font-bold text-text-primary mb-8">Nueva cotizacion</h1>
 
           {fetchError && (
             <div className="mb-4 text-center py-3 text-red-600 text-sm">{fetchError}</div>
@@ -108,69 +112,91 @@ export function WorkshopQuotationNewPage() {
           {loadingDiagnostics ? (
             <div className="animate-pulse space-y-3 p-4">
               <div className="h-4 bg-surface-border rounded w-1/3" />
-            <div className="h-4 bg-surface-border rounded w-full" />
-            <div className="h-4 bg-surface-border rounded w-2/3" />
+              <div className="h-4 bg-surface-border rounded w-full" />
+              <div className="h-4 bg-surface-border rounded w-2/3" />
             </div>
           ) : diagnostics.length === 0 && !fetchError ? (
             <div className="text-center py-8 text-text-secondary text-sm">
               No hay diagnosticos disponibles para cotizar. Primero debe existir una solicitud diagnosticada.
             </div>
           ) : (
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="space-y-1">
-                <label htmlFor="diagnostic-select" className="block text-sm font-medium text-text-primary">
-                  Diagnostico / Vehiculo
-                </label>
-                <select
-                  id="diagnostic-select"
-                  value={selectedDiagnosticId}
-                  onChange={(e) => {
-                    setSelectedDiagnosticId(e.target.value);
-                    if (formErrors.diagnostic) setFormErrors((prev) => ({ ...prev, diagnostic: undefined }));
-                  }}
-                  className={`
-                    w-full px-3 py-2 min-h-[44px] rounded-btn border text-text-primary text-sm bg-white
-                    focus:outline-none focus:ring-2 focus:ring-brand-orange/50 focus:border-brand-orange
-                    transition-colors duration-200
-                    ${formErrors.diagnostic ? 'border-red-500' : 'border-surface-border'}
-                  `}
-                >
-                  <option value="">Selecciona un diagnostico...</option>
-                  {diagnostics.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.vehicle.plate} - {d.vehicle.brand} {d.vehicle.model} {d.vehicle.year}
-                    </option>
-                  ))}
-                </select>
-                {formErrors.diagnostic && (
-                  <p className="text-sm text-red-600">{formErrors.diagnostic}</p>
-                )}
+            <form onSubmit={handleSubmit} className="space-y-8">
+              {/* Section 1: Select diagnostic */}
+              <div className="flex gap-4">
+                {sectionNumber(1)}
+                <div className="flex-1 space-y-2">
+                  <label htmlFor="diagnostic-select" className="block text-[11px] font-semibold text-text-secondary uppercase tracking-[0.06em]">
+                    Seleccionar solicitud
+                  </label>
+                  <select
+                    id="diagnostic-select"
+                    value={selectedDiagnosticId}
+                    onChange={(e) => {
+                      setSelectedDiagnosticId(e.target.value);
+                      if (formErrors.diagnostic) setFormErrors((prev) => ({ ...prev, diagnostic: undefined }));
+                    }}
+                    className={`
+                      w-full h-11 px-3 rounded-btn border text-text-primary text-sm bg-white
+                      focus:border-brand-navy focus:ring-[3px] focus:ring-brand-navy/[0.12] focus:outline-none
+                      transition-all duration-200
+                      ${formErrors.diagnostic ? 'border-red-500' : 'border-surface-border'}
+                    `}
+                  >
+                    <option value="">Selecciona un diagnostico...</option>
+                    {diagnostics.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.vehicle.plate} - {d.vehicle.brand} {d.vehicle.model} {d.vehicle.year} — {d.description.length > 40 ? d.description.slice(0, 40) + '...' : d.description}
+                      </option>
+                    ))}
+                  </select>
+                  {formErrors.diagnostic && (
+                    <p className="text-sm text-red-600">{formErrors.diagnostic}</p>
+                  )}
+                </div>
               </div>
 
-              <div className="space-y-1">
-                <Input
-                  label="Descripcion / Notas"
-                  value={description}
-                  onChange={(e) => {
-                    setDescription(e.target.value);
-                    if (formErrors.description) setFormErrors((prev) => ({ ...prev, description: undefined }));
-                  }}
-                  placeholder="Describe brevemente la cotizacion..."
-                  error={formErrors.description}
-                />
+              {/* Section 2: Description */}
+              <div className="flex gap-4">
+                {sectionNumber(2)}
+                <div className="flex-1 space-y-2">
+                  <Input
+                    label="Descripcion / Notas"
+                    value={description}
+                    onChange={(e) => {
+                      setDescription(e.target.value);
+                      if (formErrors.description) setFormErrors((prev) => ({ ...prev, description: undefined }));
+                    }}
+                    placeholder="Describe brevemente la cotizacion..."
+                    error={formErrors.description}
+                  />
+                </div>
               </div>
 
-              {submitError && (
-                <div className="text-center py-2 text-red-600 text-sm">{submitError}</div>
-              )}
+              {/* Section 3: Actions */}
+              <div className="flex gap-4">
+                {sectionNumber(3)}
+                <div className="flex-1">
+                  {submitError && (
+                    <div className="text-center py-2 text-red-600 text-sm mb-3">{submitError}</div>
+                  )}
 
-              <div className="flex items-center gap-3 pt-2">
-                <Button type="submit" loading={submitting}>
-                  Crear cotizacion
-                </Button>
-                <Button variant="outline" type="button" onClick={() => navigate('/workshop/quotations')}>
-                  Cancelar
-                </Button>
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="submit"
+                      disabled={submitting}
+                      className="h-[46px] px-6 bg-brand-orange text-white font-semibold text-sm rounded-btn shadow-[0_1px_2px_rgba(255,107,53,0.4)] hover:brightness-105 active:scale-[0.98] transition-all disabled:opacity-50"
+                    >
+                      {submitting ? 'Creando...' : 'Crear cotizacion'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => navigate('/workshop/quotations')}
+                      className="h-[46px] px-6 border border-surface-border bg-white text-text-primary font-semibold text-sm rounded-btn hover:bg-surface-muted transition-colors"
+                    >
+                      Cancelar
+                    </button>
+                  </div>
+                </div>
               </div>
             </form>
           )}

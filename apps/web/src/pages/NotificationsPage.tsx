@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Card, Badge, Button } from '@/components/ui';
+import { Card, Badge, Button, AnimatedPage } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/contexts/AuthContext';
 
@@ -77,6 +77,7 @@ export function NotificationsPage() {
   };
 
   return (
+    <AnimatedPage>
     <div className="min-h-screen bg-surface-muted">
       <header className="bg-brand-navy text-white h-14 flex items-center px-4 lg:px-6 sticky top-0 z-50">
         <div className="flex items-center gap-3">
@@ -152,5 +153,6 @@ export function NotificationsPage() {
         )}
       </main>
     </div>
+    </AnimatedPage>
   );
 }

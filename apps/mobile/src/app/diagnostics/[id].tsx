@@ -11,6 +11,7 @@ import {
 import { useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../../lib/api';
+import { colors, typography, radii, shadows, sizes, spacing } from '../../theme/tokens';
 
 // ---- Types ----
 
@@ -40,10 +41,10 @@ interface DiagnosticDetail {
 // ---- Helpers ----
 
 const STATUS_CONFIG: Record<string, { label: string; bg: string; color: string }> = {
-  PENDING: { label: 'Pendiente', bg: '#DBEAFE', color: '#1D4ED8' },
-  TAKEN: { label: 'En atencion', bg: '#FEF3C7', color: '#D97706' },
-  DIAGNOSED: { label: 'Diagnosticada', bg: '#DCFCE7', color: '#16A34A' },
-  EXPIRED: { label: 'Expirada', bg: '#F3F4F6', color: '#6B7280' },
+  PENDING: { label: 'Pendiente', bg: colors.badgeNavy.bg, color: colors.badgeNavy.fg },
+  TAKEN: { label: 'En atencion', bg: colors.badgeAmber.bg, color: colors.badgeAmber.fg },
+  DIAGNOSED: { label: 'Diagnosticada', bg: colors.badgeGreen.bg, color: colors.badgeGreen.fg },
+  EXPIRED: { label: 'Expirada', bg: colors.badgeGray.bg, color: colors.badgeGray.fg },
 };
 
 function getStatusConfig(status: string) {
@@ -115,7 +116,7 @@ export default function DiagnosticDetailScreen() {
   if (isLoading) {
     return (
       <View style={styles.centered}>
-        <ActivityIndicator size="large" color="#1F3864" />
+        <ActivityIndicator size="large" color={colors.navy} />
       </View>
     );
   }
@@ -147,40 +148,45 @@ export default function DiagnosticDetailScreen() {
         <RefreshControl
           refreshing={isRefreshing}
           onRefresh={handleRefresh}
-          tintColor="#1F3864"
-          colors={['#1F3864']}
+          tintColor={colors.navy}
+          colors={[colors.navy]}
         />
       }
     >
-      {/* Status badge */}
-      <View style={styles.statusRow}>
+      {/* Header: ID + Status + Date */}
+      <View style={styles.headerRow}>
+        <View>
+          <Text style={styles.headerId}>#{diagnostic.id.slice(0, 8).toUpperCase()}</Text>
+          <Text style={styles.dateText}>{formatDate(diagnostic.createdAt)}</Text>
+        </View>
         <View style={[styles.statusBadge, { backgroundColor: statusCfg.bg }]}>
           <Text style={[styles.statusText, { color: statusCfg.color }]}>
             {statusCfg.label}
           </Text>
         </View>
-        <Text style={styles.dateText}>{formatDate(diagnostic.createdAt)}</Text>
       </View>
 
       {/* Vehicle card */}
       <View style={styles.card}>
         <View style={styles.cardTitleRow}>
-          <Ionicons name="car-sport" size={20} color="#1F3864" />
+          <Ionicons name="car-sport" size={20} color={colors.navy} />
           <Text style={styles.cardTitle}>Vehiculo</Text>
         </View>
-        <Text style={styles.vehiclePlate}>{diagnostic.vehicle.plate}</Text>
+        <View style={styles.vehiclePlatePill}>
+          <Text style={styles.vehiclePlatePillText}>{diagnostic.vehicle?.plate}</Text>
+        </View>
         <Text style={styles.vehicleInfo}>
-          {diagnostic.vehicle.brand} {diagnostic.vehicle.model} ({diagnostic.vehicle.year})
+          {diagnostic.vehicle?.brand} {diagnostic.vehicle?.model} ({diagnostic.vehicle?.year})
         </Text>
-        {diagnostic.vehicle.color && (
-          <Text style={styles.vehicleColor}>Color: {diagnostic.vehicle.color}</Text>
+        {diagnostic.vehicle?.color && (
+          <Text style={styles.vehicleColor}>Color: {diagnostic.vehicle?.color}</Text>
         )}
       </View>
 
       {/* Description */}
       <View style={styles.card}>
         <View style={styles.cardTitleRow}>
-          <Ionicons name="document-text-outline" size={20} color="#1F3864" />
+          <Ionicons name="document-text-outline" size={20} color={colors.navy} />
           <Text style={styles.cardTitle}>Descripcion del problema</Text>
         </View>
         <Text style={styles.descriptionBody}>{diagnostic.description}</Text>
@@ -190,7 +196,7 @@ export default function DiagnosticDetailScreen() {
       {!isExpired && (
         <View style={styles.card}>
           <View style={styles.cardTitleRow}>
-            <Ionicons name="git-branch-outline" size={20} color="#1F3864" />
+            <Ionicons name="git-branch-outline" size={20} color={colors.navy} />
             <Text style={styles.cardTitle}>Progreso</Text>
           </View>
           <View style={styles.stepper}>
@@ -207,8 +213,14 @@ export default function DiagnosticDetailScreen() {
                         isCurrent && styles.stepDotCurrent,
                       ]}
                     >
-                      {isCompleted && (
-                        <Text style={styles.stepDotCheck}>✓</Text>
+                      {isCompleted && !isCurrent && (
+                        <Text style={styles.stepDotCheck}>&#10003;</Text>
+                      )}
+                      {isCurrent && (
+                        <Text style={styles.stepDotNumber}>{index + 1}</Text>
+                      )}
+                      {!isCompleted && (
+                        <Text style={styles.stepDotNumber}>{index + 1}</Text>
                       )}
                     </View>
                     {index < STEPS.length - 1 && (
@@ -237,7 +249,7 @@ export default function DiagnosticDetailScreen() {
       {/* Expired message */}
       {isExpired && (
         <View style={[styles.card, styles.expiredCard]}>
-          <Ionicons name="time-outline" size={24} color="#6B7280" />
+          <Ionicons name="time-outline" size={24} color={colors.textSecondary} />
           <Text style={styles.expiredText}>
             Esta solicitud ha expirado. Puedes crear una nueva solicitud de diagnostico.
           </Text>
@@ -247,7 +259,7 @@ export default function DiagnosticDetailScreen() {
       {/* Status message */}
       {diagnostic.status === 'PENDING' && (
         <View style={[styles.card, styles.infoCard]}>
-          <Ionicons name="hourglass-outline" size={24} color="#1D4ED8" />
+          <Ionicons name="hourglass-outline" size={24} color={colors.badgeNavy.fg} />
           <Text style={styles.infoText}>
             Esperando que un taller tome tu solicitud...
           </Text>
@@ -256,7 +268,7 @@ export default function DiagnosticDetailScreen() {
 
       {diagnostic.status === 'TAKEN' && (
         <View style={[styles.card, styles.warningCard]}>
-          <Ionicons name="construct-outline" size={24} color="#D97706" />
+          <Ionicons name="construct-outline" size={24} color={colors.badgeAmber.fg} />
           <Text style={styles.warningText}>
             Un taller esta revisando tu vehiculo
           </Text>
@@ -267,8 +279,8 @@ export default function DiagnosticDetailScreen() {
       {diagnostic.status === 'DIAGNOSED' && diagnostic.diagnosis && (
         <View style={[styles.card, styles.successCard]}>
           <View style={styles.cardTitleRow}>
-            <Ionicons name="checkmark-circle" size={20} color="#16A34A" />
-            <Text style={[styles.cardTitle, { color: '#16A34A' }]}>Resultado del diagnostico</Text>
+            <Ionicons name="checkmark-circle" size={20} color={colors.success} />
+            <Text style={[styles.cardTitle, { color: colors.success }]}>Resultado del diagnostico</Text>
           </View>
 
           <Text style={styles.diagnosisLabel}>Hallazgos</Text>
@@ -285,16 +297,17 @@ export default function DiagnosticDetailScreen() {
 // ---- Styles ----
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F7F8FA' },
-  scrollContent: { padding: 16, paddingBottom: 32 },
+  container: { flex: 1, backgroundColor: colors.bg },
+  scrollContent: { padding: spacing.lg, paddingBottom: 32 },
   centered: {
     flex: 1,
-    backgroundColor: '#F7F8FA',
+    backgroundColor: colors.bg,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 32,
   },
   errorText: {
+    fontFamily: typography.regular,
     fontSize: 14,
     color: '#EF4444',
     textAlign: 'center',
@@ -302,43 +315,58 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   retryButton: {
-    backgroundColor: '#1F3864',
+    backgroundColor: colors.navy,
     paddingHorizontal: 20,
     paddingVertical: 10,
-    borderRadius: 8,
-    minHeight: 44,
+    borderRadius: radii.button,
+    minHeight: sizes.inputHeight,
     justifyContent: 'center',
   },
-  retryButtonText: { color: '#fff', fontWeight: '600', fontSize: 14 },
+  retryButtonText: {
+    color: colors.white,
+    fontFamily: typography.semiBold,
+    fontSize: 14,
+  },
 
-  // Status row
-  statusRow: {
+  // Header
+  headerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 16,
+    alignItems: 'flex-start',
+    marginBottom: spacing.lg,
+  },
+  headerId: {
+    fontFamily: typography.monoBold,
+    fontSize: 14,
+    color: colors.textSecondary,
+    marginBottom: 2,
+  },
+  dateText: {
+    fontFamily: typography.mono,
+    fontSize: 13,
+    color: colors.textMuted,
   },
   statusBadge: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 12,
+    paddingHorizontal: 10,
+    height: 24,
+    borderRadius: radii.pill,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
-  statusText: { fontSize: 13, fontWeight: '600' },
-  dateText: { fontSize: 13, color: '#6B7280' },
+  statusText: {
+    fontSize: 12,
+    fontFamily: typography.semiBold,
+  },
 
   // Card
   card: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    padding: 16,
+    backgroundColor: colors.white,
+    borderRadius: radii.card,
+    padding: 18,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: '#E2E6ED',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 1,
+    borderColor: colors.border,
+    ...shadows.card,
   },
   cardTitleRow: {
     flexDirection: 'row',
@@ -346,21 +374,47 @@ const styles = StyleSheet.create({
     gap: 8,
     marginBottom: 12,
   },
-  cardTitle: { fontSize: 15, fontWeight: '600', color: '#111827' },
+  cardTitle: {
+    fontFamily: typography.semiBold,
+    fontSize: 15,
+    color: colors.textPrimary,
+  },
 
   // Vehicle
-  vehiclePlate: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: '#1F3864',
-    letterSpacing: 1.5,
-    marginBottom: 4,
+  vehiclePlatePill: {
+    alignSelf: 'flex-start',
+    backgroundColor: colors.navy,
+    borderRadius: radii.pill,
+    paddingHorizontal: 10,
+    height: 26,
+    justifyContent: 'center',
+    marginBottom: spacing.xs,
   },
-  vehicleInfo: { fontSize: 15, fontWeight: '500', color: '#111827' },
-  vehicleColor: { fontSize: 13, color: '#6B7280', marginTop: 2 },
+  vehiclePlatePillText: {
+    fontFamily: typography.monoBold,
+    fontSize: 12,
+    color: colors.white,
+    letterSpacing: 1,
+  },
+  vehicleInfo: {
+    fontFamily: typography.medium,
+    fontSize: 15,
+    color: colors.textPrimary,
+  },
+  vehicleColor: {
+    fontFamily: typography.regular,
+    fontSize: 13,
+    color: colors.textSecondary,
+    marginTop: 2,
+  },
 
   // Description
-  descriptionBody: { fontSize: 15, color: '#374151', lineHeight: 22 },
+  descriptionBody: {
+    fontFamily: typography.regular,
+    fontSize: 15,
+    color: colors.textLabel,
+    lineHeight: 22,
+  },
 
   // Stepper
   stepper: { paddingLeft: 4 },
@@ -374,80 +428,124 @@ const styles = StyleSheet.create({
     marginRight: 12,
   },
   stepDot: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
     borderWidth: 2,
     borderColor: '#D1D5DB',
-    backgroundColor: '#fff',
+    backgroundColor: colors.white,
     alignItems: 'center',
     justifyContent: 'center',
   },
   stepDotCompleted: {
-    borderColor: '#16A34A',
-    backgroundColor: '#16A34A',
+    borderColor: colors.success,
+    backgroundColor: colors.success,
   },
   stepDotCurrent: {
-    borderColor: '#1F3864',
-    backgroundColor: '#1F3864',
+    borderColor: colors.orange,
+    backgroundColor: colors.orange,
+    shadowColor: colors.orange,
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.4,
+    shadowRadius: 6,
+    elevation: 3,
   },
-  stepDotCheck: { color: '#fff', fontSize: 12, fontWeight: '700' },
+  stepDotCheck: {
+    color: colors.white,
+    fontFamily: typography.bold,
+    fontSize: 12,
+  },
+  stepDotNumber: {
+    color: colors.white,
+    fontFamily: typography.bold,
+    fontSize: 12,
+  },
   stepLine: {
     width: 2,
     height: 28,
     backgroundColor: '#D1D5DB',
   },
   stepLineCompleted: {
-    backgroundColor: '#16A34A',
+    backgroundColor: colors.success,
   },
   stepLabel: {
+    fontFamily: typography.regular,
     fontSize: 14,
-    color: '#9CA3AF',
-    paddingTop: 2,
+    color: colors.textMuted,
+    paddingTop: 4,
     paddingBottom: 28,
   },
-  stepLabelCompleted: { color: '#374151' },
-  stepLabelCurrent: { color: '#1F3864', fontWeight: '600' },
+  stepLabelCompleted: {
+    color: colors.textLabel,
+    fontFamily: typography.medium,
+  },
+  stepLabelCurrent: {
+    color: colors.orange,
+    fontFamily: typography.semiBold,
+  },
 
   // Info/Warning/Success cards
   infoCard: {
-    backgroundColor: '#EFF6FF',
-    borderColor: '#DBEAFE',
+    backgroundColor: colors.badgeNavy.bg,
+    borderColor: colors.badgeNavy.bg,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
   },
-  infoText: { fontSize: 14, color: '#1D4ED8', flex: 1, lineHeight: 20 },
+  infoText: {
+    fontFamily: typography.regular,
+    fontSize: 14,
+    color: colors.badgeNavy.fg,
+    flex: 1,
+    lineHeight: 20,
+  },
 
   warningCard: {
-    backgroundColor: '#FFFBEB',
-    borderColor: '#FEF3C7',
+    backgroundColor: colors.warningBg,
+    borderColor: colors.badgeAmber.bg,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
   },
-  warningText: { fontSize: 14, color: '#92400E', flex: 1, lineHeight: 20 },
+  warningText: {
+    fontFamily: typography.regular,
+    fontSize: 14,
+    color: colors.badgeAmber.fg,
+    flex: 1,
+    lineHeight: 20,
+  },
 
   expiredCard: {
-    backgroundColor: '#F9FAFB',
-    borderColor: '#E5E7EB',
+    backgroundColor: colors.surfaceMuted,
+    borderColor: colors.border,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
   },
-  expiredText: { fontSize: 14, color: '#6B7280', flex: 1, lineHeight: 20 },
+  expiredText: {
+    fontFamily: typography.regular,
+    fontSize: 14,
+    color: colors.textSecondary,
+    flex: 1,
+    lineHeight: 20,
+  },
 
   successCard: {
-    backgroundColor: '#F0FDF4',
-    borderColor: '#DCFCE7',
+    backgroundColor: colors.successBg,
+    borderColor: colors.badgeGreen.bg,
   },
   diagnosisLabel: {
+    fontFamily: typography.semiBold,
     fontSize: 13,
-    fontWeight: '600',
-    color: '#374151',
+    color: colors.textLabel,
     marginBottom: 4,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
-  diagnosisBody: { fontSize: 15, color: '#374151', lineHeight: 22 },
+  diagnosisBody: {
+    fontFamily: typography.regular,
+    fontSize: 15,
+    color: colors.textLabel,
+    lineHeight: 22,
+  },
 });

@@ -10,6 +10,7 @@ import {
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../../lib/api';
+import { colors, typography, radii, shadows, spacing, sizes } from '../../theme/tokens';
 
 // ---- Types ----
 
@@ -63,12 +64,12 @@ interface QuotationsResponse {
 // ---- Helpers ----
 
 const STATUS_CONFIG: Record<string, { label: string; bg: string; color: string }> = {
-  PENDING: { label: 'Pendiente', bg: '#DBEAFE', color: '#1D4ED8' },
-  TAKEN: { label: 'En atencion', bg: '#FEF3C7', color: '#D97706' },
+  PENDING: { label: 'Pendiente', bg: colors.badgeGray.bg, color: colors.badgeGray.fg },
+  TAKEN: { label: 'En atencion', bg: colors.badgeOrange.bg, color: colors.badgeOrange.fg },
 };
 
 function getStatusConfig(status: string) {
-  return STATUS_CONFIG[status] || { label: status, bg: '#F3F4F6', color: '#6B7280' };
+  return STATUS_CONFIG[status] || { label: status, bg: colors.badgeGray.bg, color: colors.badgeGray.fg };
 }
 
 function formatDate(dateStr: string): string {
@@ -128,7 +129,7 @@ export default function ServicesTab() {
   if (isLoading) {
     return (
       <View style={styles.centered}>
-        <ActivityIndicator size="large" color="#1F3864" />
+        <ActivityIndicator size="large" color={colors.navy} />
       </View>
     );
   }
@@ -168,7 +169,7 @@ export default function ServicesTab() {
                 onPress={() => router.push('/diagnostics')}
               >
                 <Text style={styles.viewAllText}>Ver todas</Text>
-                <Ionicons name="chevron-forward" size={16} color="#FF6B35" />
+                <Ionicons name="chevron-forward" size={16} color={colors.orange} />
               </TouchableOpacity>
             </View>
 
@@ -183,7 +184,7 @@ export default function ServicesTab() {
                 >
                   <View style={styles.cardHeader}>
                     <Text style={styles.vehicleLabel}>
-                      {item.vehicle.brand} {item.vehicle.model}
+                      {item.vehicle?.brand} {item.vehicle?.model}
                     </Text>
                     <View style={[styles.statusBadge, { backgroundColor: statusCfg.bg }]}>
                       <Text style={[styles.statusText, { color: statusCfg.color }]}>
@@ -204,14 +205,14 @@ export default function ServicesTab() {
         {/* Quotations section */}
         {pendingQuotations.length > 0 ? (
           <>
-            <View style={[styles.sectionHeader, activeDiagnostics.length > 0 && { marginTop: 16 }]}>
+            <View style={[styles.sectionHeader, activeDiagnostics.length > 0 && { marginTop: spacing.lg }]}>
               <Text style={styles.sectionTitle}>Cotizaciones pendientes</Text>
               <TouchableOpacity
                 style={styles.viewAllButton}
                 onPress={() => router.push('/quotations')}
               >
                 <Text style={styles.viewAllText}>Ver todas</Text>
-                <Ionicons name="chevron-forward" size={16} color="#FF6B35" />
+                <Ionicons name="chevron-forward" size={16} color={colors.orange} />
               </TouchableOpacity>
             </View>
 
@@ -224,16 +225,16 @@ export default function ServicesTab() {
               >
                 <View style={styles.cardHeader}>
                   <Text style={styles.vehicleLabel}>
-                    {item.vehicle.brand} {item.vehicle.model}
+                    {item.vehicle?.brand} {item.vehicle?.model}
                   </Text>
-                  <View style={[styles.statusBadge, { backgroundColor: '#DBEAFE' }]}>
-                    <Text style={[styles.statusText, { color: '#1D4ED8' }]}>
+                  <View style={[styles.statusBadge, { backgroundColor: colors.badgeGray.bg }]}>
+                    <Text style={[styles.statusText, { color: colors.badgeGray.fg }]}>
                       Pendiente
                     </Text>
                   </View>
                 </View>
                 <Text style={styles.descriptionText} numberOfLines={1}>
-                  {item.vehicle.plate}
+                  {item.vehicle?.plate}
                 </Text>
                 <View style={styles.quotationFooter}>
                   <Text style={styles.quotationTotal}>{formatCOP.format(item.total)}</Text>
@@ -243,8 +244,8 @@ export default function ServicesTab() {
             ))}
           </>
         ) : (
-          <View style={[styles.noQuotationsRow, activeDiagnostics.length > 0 && { marginTop: 16 }]}>
-            <Ionicons name="receipt-outline" size={18} color="#9CA3AF" />
+          <View style={[styles.noQuotationsRow, activeDiagnostics.length > 0 && { marginTop: spacing.lg }]}>
+            <Ionicons name="receipt-outline" size={18} color={colors.textMuted} />
             <Text style={styles.noQuotationsText}>Sin cotizaciones pendientes.</Text>
           </View>
         )}
@@ -265,7 +266,7 @@ export default function ServicesTab() {
   return (
     <View style={styles.container}>
       <View style={styles.emptyContainer}>
-        <Ionicons name="construct-outline" size={64} color="#D1D5DB" />
+        <Ionicons name="construct-outline" size={64} color={colors.textMuted} />
         <Text style={styles.emptyTitle}>Sin servicios activos</Text>
         <Text style={styles.emptyText}>
           Solicita un diagnostico para tu vehiculo y un taller lo atendera.
@@ -288,11 +289,11 @@ export default function ServicesTab() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F7F8FA' },
-  scrollContent: { padding: 16 },
+  container: { flex: 1, backgroundColor: colors.bg },
+  scrollContent: { padding: spacing.lg },
   centered: {
     flex: 1,
-    backgroundColor: '#F7F8FA',
+    backgroundColor: colors.bg,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -302,79 +303,145 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 12,
+    marginBottom: spacing.md,
   },
-  sectionTitle: { fontSize: 17, fontWeight: '600', color: '#111827' },
+  sectionTitle: {
+    fontSize: 17,
+    fontFamily: typography.semiBold,
+    color: colors.textPrimary,
+  },
   viewAllButton: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 2,
-    minHeight: 44,
-    paddingVertical: 8,
+    minHeight: sizes.inputHeight,
+    paddingVertical: spacing.sm,
   },
-  viewAllText: { fontSize: 14, fontWeight: '600', color: '#FF6B35' },
+  viewAllText: {
+    fontSize: 14,
+    fontFamily: typography.semiBold,
+    color: colors.orange,
+  },
 
   // Card
   card: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    padding: 14,
+    backgroundColor: colors.white,
+    borderRadius: radii.card,
+    padding: spacing.lg,
     marginBottom: 10,
     borderWidth: 1,
-    borderColor: '#E2E6ED',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 1,
+    borderColor: colors.border,
+    ...shadows.card,
   },
   cardHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 4,
+    marginBottom: spacing.xs,
   },
-  vehicleLabel: { fontSize: 15, fontWeight: '600', color: '#111827', flex: 1, marginRight: 8 },
-  descriptionText: { fontSize: 13, color: '#6B7280', marginBottom: 4 },
-  dateText: { fontSize: 12, color: '#9CA3AF' },
+  vehicleLabel: {
+    fontSize: 14,
+    fontFamily: typography.semiBold,
+    color: colors.textPrimary,
+    flex: 1,
+    marginRight: spacing.sm,
+  },
+  descriptionText: {
+    fontSize: 13,
+    fontFamily: typography.regular,
+    color: colors.textSecondary,
+    marginBottom: spacing.xs,
+  },
+  dateText: {
+    fontSize: 12,
+    fontFamily: typography.regular,
+    color: colors.textMuted,
+  },
 
-  statusBadge: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: 12 },
-  statusText: { fontSize: 11, fontWeight: '600' },
-
-  // Bottom action
-  bottomAction: { marginTop: 16, alignItems: 'center' },
-
-  // Empty state
-  emptyContainer: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32 },
-  emptyTitle: { fontSize: 18, fontWeight: '600', color: '#111827', marginTop: 16, marginBottom: 8 },
-  emptyText: { fontSize: 14, color: '#6B7280', textAlign: 'center', marginBottom: 24 },
-  addButton: {
-    backgroundColor: '#FF6B35',
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    borderRadius: 8,
-    minHeight: 44,
+  statusBadge: {
+    paddingHorizontal: 9,
+    height: 22,
+    borderRadius: radii.pill,
+    alignItems: 'center',
     justifyContent: 'center',
   },
-  addButtonText: { color: '#fff', fontWeight: '600', fontSize: 16 },
+  statusText: {
+    fontSize: 12,
+    fontFamily: typography.semiBold,
+  },
 
-  historyLink: { marginTop: 16, paddingVertical: 8 },
-  historyLinkText: { fontSize: 14, color: '#1F3864', fontWeight: '500' },
+  // Bottom action
+  bottomAction: { marginTop: spacing.lg, alignItems: 'center' },
+
+  // Empty state
+  emptyContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 32,
+  },
+  emptyTitle: {
+    fontSize: 18,
+    fontFamily: typography.semiBold,
+    color: colors.textPrimary,
+    marginTop: spacing.lg,
+    marginBottom: spacing.sm,
+  },
+  emptyText: {
+    fontSize: 14,
+    fontFamily: typography.regular,
+    color: colors.textSecondary,
+    textAlign: 'center',
+    marginBottom: spacing.xxl,
+  },
+  addButton: {
+    backgroundColor: colors.orange,
+    paddingHorizontal: 24,
+    height: sizes.buttonHeight,
+    borderRadius: radii.button,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...shadows.buttonOrange,
+  },
+  addButtonText: {
+    color: colors.white,
+    fontFamily: typography.semiBold,
+    fontSize: 16,
+  },
+
+  historyLink: { marginTop: spacing.lg, paddingVertical: spacing.sm },
+  historyLinkText: {
+    fontSize: 14,
+    fontFamily: typography.medium,
+    color: colors.navy,
+  },
 
   // Quotations
   quotationFooter: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 4,
+    marginTop: spacing.xs,
   },
-  quotationTotal: { fontSize: 15, fontWeight: '700', color: '#1F3864' },
-  quotationHint: { fontSize: 12, color: '#1D4ED8', fontWeight: '500' },
+  quotationTotal: {
+    fontSize: 16,
+    fontFamily: typography.monoBold,
+    color: colors.navy,
+  },
+  quotationHint: {
+    fontSize: 12,
+    fontFamily: typography.medium,
+    color: colors.badgeGray.fg,
+  },
   noQuotationsRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    paddingVertical: 12,
+    paddingVertical: spacing.md,
   },
-  noQuotationsText: { fontSize: 14, color: '#9CA3AF' },
+  noQuotationsText: {
+    fontSize: 14,
+    fontFamily: typography.regular,
+    color: colors.textMuted,
+  },
 });

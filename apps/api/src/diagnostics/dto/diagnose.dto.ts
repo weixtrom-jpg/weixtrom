@@ -1,9 +1,32 @@
-import { IsString, IsNotEmpty, IsOptional, MaxLength } from 'class-validator';
+import {
+  IsString,
+  IsNotEmpty,
+  IsOptional,
+  IsArray,
+  IsInt,
+  Min,
+  MaxLength,
+  ValidateNested,
+} from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 
 const stripHtml = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.replace(/<[^>]*>/g, '').trim() : value;
+
+export class DiagnosticPartDto {
+  @ApiProperty({ example: 'Balatas delanteras', description: 'Nombre del repuesto' })
+  @IsString({ message: 'El nombre del repuesto debe ser texto' })
+  @IsNotEmpty({ message: 'El nombre del repuesto es obligatorio' })
+  @MaxLength(200, { message: 'El nombre del repuesto no puede exceder 200 caracteres' })
+  name: string;
+
+  @ApiProperty({ example: 2, description: 'Cantidad requerida', default: 1 })
+  @IsOptional()
+  @IsInt({ message: 'La cantidad debe ser un número entero' })
+  @Min(1, { message: 'La cantidad mínima es 1' })
+  quantity?: number;
+}
 
 export class DiagnoseDto {
   @ApiProperty({
@@ -26,4 +49,15 @@ export class DiagnoseDto {
   @IsString({ message: 'La recomendación debe ser texto' })
   @MaxLength(2000, { message: 'La recomendación no puede exceder 2000 caracteres' })
   recommendation?: string;
+
+  @ApiProperty({
+    required: false,
+    type: [DiagnosticPartDto],
+    description: 'Repuestos necesarios identificados en el diagnóstico',
+  })
+  @IsOptional()
+  @IsArray({ message: 'Los repuestos deben ser un arreglo' })
+  @ValidateNested({ each: true })
+  @Type(() => DiagnosticPartDto)
+  parts?: DiagnosticPartDto[];
 }

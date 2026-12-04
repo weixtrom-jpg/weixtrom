@@ -54,6 +54,7 @@ model User {
   technicianWorkshop   Workshop?            @relation("Technicians", fields: [technicianWorkshopId], references: [id])
   technicianWorkshopId String?
   assignedOrders       WorkOrder[]          @relation("AssignedTechnician")
+  surveys              SatisfactionSurvey[]
   auditLogs            AuditLog[]
   notifications        Notification[]
   refreshTokens        RefreshToken[]
@@ -96,11 +97,14 @@ model Workshop {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
+  averageRating  Decimal?  @db.Decimal(3, 2)
+
   diagnosticRequests DiagnosticRequest[] @relation("WorkshopDiagnostics")
   quotations         Quotation[]
   workOrders         WorkOrder[]
   invoices           Invoice[]
   supplierQuoteRequests SupplierQuoteRequest[]
+  workshopResponses  WorkshopResponse[]
 
   @@map("workshops")
 }
@@ -196,6 +200,20 @@ model LegalAlert {
 // DIAGNÓSTICOS
 // ─────────────────────────────────────────────
 
+enum ServiceCategory {
+  COOLING_SYSTEM
+  BRAKES
+  SUSPENSION
+  ELECTRICAL
+  ENGINE
+  TIRES
+  BATTERY
+  OIL_CHANGE
+  TECH_INSPECTION
+  BODYWORK
+  OTHER
+}
+
 enum DiagnosticRequestStatus {
   PENDING
   TAKEN
@@ -213,6 +231,11 @@ model DiagnosticRequest {
   workshop     Workshop?               @relation("WorkshopDiagnostics", fields: [workshopId], references: [id])
   description  String
   status       DiagnosticRequestStatus @default(PENDING)
+  serviceCategory    ServiceCategory?
+  availabilityText   String?
+  preferredDate      DateTime?
+  clientArrived      Boolean                 @default(false)
+  arrivedAt          DateTime?
   takenAt      DateTime?
   diagnosedAt  DateTime?
   resendCount  Int                     @default(0)
@@ -220,9 +243,10 @@ model DiagnosticRequest {
   createdAt    DateTime                @default(now())
   updatedAt    DateTime                @updatedAt
 
-  photos    DiagnosticPhoto[]
-  diagnosis Diagnosis?
-  quotation Quotation?
+  photos             DiagnosticPhoto[]
+  diagnosis          Diagnosis?
+  quotation          Quotation?
+  workshopResponses  WorkshopResponse[]
 
   @@index([clientId])
   @@index([workshopId])
@@ -247,6 +271,8 @@ model Diagnosis {
   findings            String
   recommendation      String?
   createdAt           DateTime          @default(now())
+
+  parts DiagnosticPart[]
 
   @@map("diagnoses")
 }
@@ -279,8 +305,9 @@ model Quotation {
   createdAt           DateTime          @default(now())
   updatedAt           DateTime          @updatedAt
 
-  items     QuotationItem[]
-  workOrder WorkOrder?
+  items                 QuotationItem[]
+  workOrder             WorkOrder?
+  supplierQuoteRequests SupplierQuoteRequest[]
 
   @@index([workshopId])
   @@index([status])
@@ -354,6 +381,8 @@ model SupplierQuoteRequest {
   id          String                     @id @default(cuid())
   workshopId  String
   workshop    Workshop                   @relation(fields: [workshopId], references: [id])
+  quotationId String?
+  quotation   Quotation?                 @relation(fields: [quotationId], references: [id])
   partName    String
   quantity    Int                        @default(1)
   supplierIds String[]
@@ -364,6 +393,7 @@ model SupplierQuoteRequest {
   responses SupplierQuoteResponse[]
 
   @@index([status])
+  @@index([quotationId])
   @@map("supplier_quote_requests")
 }
 
@@ -409,8 +439,10 @@ model WorkOrder {
   createdAt    DateTime        @default(now())
   updatedAt    DateTime        @updatedAt
 
-  statusHistory WorkOrderStatusChange[]
-  invoice       Invoice?
+  statusHistory      WorkOrderStatusChange[]
+  invoice            Invoice?
+  interventionSteps  InterventionStep[]
+  survey             SatisfactionSurvey?
 
   @@index([workshopId])
   @@index([technicianId])
@@ -529,4 +561,109 @@ model Notification {
   @@index([userId, read])
   @@index([createdAt])
   @@map("notifications")
+}
+
+// ─────────────────────────────────────────────
+// RESPUESTAS DE TALLERES A SOLICITUDES
+// ─────────────────────────────────────────────
+
+model WorkshopResponse {
+  id                   String             @id @default(cuid())
+  diagnosticRequestId  String
+  diagnosticRequest    DiagnosticRequest  @relation(fields: [diagnosticRequestId], references: [id])
+  workshopId           String
+  workshop             Workshop           @relation(fields: [workshopId], references: [id])
+  proposedDate         DateTime
+  proposedTime         String?
+  comment              String?
+  isSelected           Boolean            @default(false)
+  createdAt            DateTime           @default(now())
+
+  @@unique([diagnosticRequestId, workshopId])
+  @@index([diagnosticRequestId])
+  @@index([workshopId])
+  @@map("workshop_responses")
+}
+
+// ─────────────────────────────────────────────
+// REPUESTOS DEL DIAGNÓSTICO
+// ─────────────────────────────────────────────
+
+model DiagnosticPart {
+  id          String    @id @default(cuid())
+  diagnosisId String
+  diagnosis   Diagnosis @relation(fields: [diagnosisId], references: [id], onDelete: Cascade)
+  name        String
+  quantity    Int       @default(1)
+  createdAt   DateTime  @default(now())
+
+  @@index([diagnosisId])
+  @@map("diagnostic_parts")
+}
+
+// ─────────────────────────────────────────────
+// PASOS DE INTERVENCIÓN
+// ─────────────────────────────────────────────
+
+enum InterventionStepType {
+  PARTS_DISPATCHED
+  INTERVENTION_STARTED
+  PARTS_RECEIVED
+  REPAIR_COMPLETED
+}
+
+enum InterventionStepStatus {
+  PENDING
+  IN_PROGRESS
+  DONE
+}
+
+model InterventionStep {
+  id          String                  @id @default(cuid())
+  workOrderId String
+  workOrder   WorkOrder               @relation(fields: [workOrderId], references: [id])
+  type        InterventionStepType
+  status      InterventionStepStatus  @default(PENDING)
+  notes       String?
+  completedAt DateTime?
+  completedBy String?
+  createdAt   DateTime                @default(now())
+  updatedAt   DateTime                @updatedAt
+
+  photos InterventionPhoto[]
+
+  @@unique([workOrderId, type])
+  @@index([workOrderId])
+  @@map("intervention_steps")
+}
+
+model InterventionPhoto {
+  id                 String            @id @default(cuid())
+  interventionStepId String
+  interventionStep   InterventionStep  @relation(fields: [interventionStepId], references: [id], onDelete: Cascade)
+  url                String
+  caption            String?
+  uploadedBy         String
+  createdAt          DateTime          @default(now())
+
+  @@index([interventionStepId])
+  @@map("intervention_photos")
+}
+
+// ─────────────────────────────────────────────
+// ENCUESTA DE SATISFACCIÓN
+// ─────────────────────────────────────────────
+
+model SatisfactionSurvey {
+  id          String    @id @default(cuid())
+  workOrderId String    @unique
+  workOrder   WorkOrder @relation(fields: [workOrderId], references: [id])
+  clientId    String
+  client      User      @relation(fields: [clientId], references: [id])
+  rating      Int
+  comment     String?
+  createdAt   DateTime  @default(now())
+
+  @@index([clientId])
+  @@map("satisfaction_surveys")
 }

@@ -4,9 +4,9 @@ import { Card, Badge, Button, Input } from '@/components/ui';
 import { api } from '@/lib/api';
 
 const supplierNav = [
-  { label: 'Panel', href: '/supplier' },
-  { label: 'Catalogo', href: '/supplier/products' },
-  { label: 'Cotizaciones', href: '/supplier/quotes' },
+  { label: 'Panel', href: '/supplier', icon: 'home' },
+  { label: 'Catalogo', href: '/supplier/products', icon: 'package' },
+  { label: 'Cotizaciones', href: '/supplier/quotes', icon: 'file-text' },
 ];
 
 type ProductStatus = 'ACTIVE' | 'OUT_OF_STOCK' | 'INACTIVE';
@@ -196,6 +196,7 @@ export function SupplierProductsPage() {
   }
 
   return (
+    
     <DashboardLayout roleName="Admin. Proveedor" navItems={supplierNav}>
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
         <h1 className="text-xl font-bold text-text-primary">Catalogo de productos</h1>
@@ -364,5 +365,6 @@ export function SupplierProductsPage() {
         </div>
       )}
     </DashboardLayout>
+    
   );
 }
