@@ -18,6 +18,7 @@ import { SupplierQuotesModule } from './supplier-quotes/supplier-quotes.module';
 import { WorkOrdersModule } from './work-orders/work-orders.module';
 import { ProductsModule } from './products/products.module';
 import { QuotationsModule } from './quotations/quotations.module';
+import { ReportsModule } from './reports/reports.module';
 
 @Module({
   imports: [
@@ -39,6 +40,7 @@ import { QuotationsModule } from './quotations/quotations.module';
     QuotationsModule,
     SupplierQuotesModule,
     WorkOrdersModule,
+    ReportsModule,
   ],
   controllers: [HealthController],
   providers: [

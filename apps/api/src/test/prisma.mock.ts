@@ -122,6 +122,14 @@ export function createMockPrismaService(): MockPrismaService {
       update: jest.fn(),
       findMany: jest.fn(),
       count: jest.fn(),
+      groupBy: jest.fn(),
+    },
+    invoice: {
+      findUnique: jest.fn(),
+      findFirst: jest.fn(),
+      findMany: jest.fn(),
+      aggregate: jest.fn(),
+      count: jest.fn(),
     },
     supplierQuoteRequest: {
       findUnique: jest.fn(),
