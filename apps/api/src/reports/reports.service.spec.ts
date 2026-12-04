@@ -12,9 +12,11 @@ describe('ReportsService', () => {
   const superAdminId = 'super-1';
   const workshopAdminId = 'wa-1';
   const workshopId = 'ws-1';
+  const workshopName = 'Taller Demo Bucaramanga';
   const otherWorkshopId = 'ws-2';
   const supplierAdminId = 'sa-1';
   const supplierId = 'sup-1';
+  const supplierName = 'Repuestos Demo SAS';
 
   beforeEach(async () => {
     prisma = createMockPrismaService();
@@ -51,6 +53,7 @@ describe('ReportsService', () => {
       expect(result.workOrdersByStatus[WorkOrderStatus.CANCELLED]).toBe(0);
       expect(result.billedRevenue).toBe(1500000);
       expect(result.scope.workshopId).toBeNull();
+      expect(result.limitations).toEqual([]);
 
       const woWhere = (prisma.workOrder as any).groupBy.mock.calls[0][0].where;
       expect(woWhere.workshopId).toBeUndefined();
@@ -76,7 +79,11 @@ describe('ReportsService', () => {
 
   describe('getSummary — WORKSHOP_ADMIN', () => {
     beforeEach(() => {
-      prisma.workshop.findUnique.mockResolvedValue({ id: workshopId, adminId: workshopAdminId });
+      prisma.workshop.findUnique.mockResolvedValue({
+        id: workshopId,
+        adminId: workshopAdminId,
+        name: workshopName,
+      });
     });
 
     it('camino feliz: solo cuenta su propio taller', async () => {
@@ -89,9 +96,11 @@ describe('ReportsService', () => {
       const result = await service.getSummary(workshopAdminId, Role.WORKSHOP_ADMIN, {});
 
       expect(result.scope.workshopId).toBe(workshopId);
+      expect(result.scope.workshopName).toBe(workshopName);
       expect(result.activeUsers).toBe(3);
       expect(result.workOrdersByStatus[WorkOrderStatus.ASSIGNED]).toBe(1);
       expect(result.billedRevenue).toBe(200000);
+      expect(result.limitations).toEqual([]);
 
       const woWhere = (prisma.workOrder as any).groupBy.mock.calls[0][0].where;
       expect(woWhere.workshopId).toBe(workshopId);
@@ -127,21 +136,30 @@ describe('ReportsService', () => {
 
   describe('getSummary — SUPPLIER_ADMIN', () => {
     beforeEach(() => {
-      prisma.supplier.findUnique.mockResolvedValue({ id: supplierId, adminId: supplierAdminId });
+      prisma.supplier.findUnique.mockResolvedValue({
+        id: supplierId,
+        adminId: supplierAdminId,
+        name: supplierName,
+      });
     });
 
-    it('nunca mezcla datos de talleres: workOrders y revenue siempre en cero', async () => {
+    it('nunca mezcla datos de talleres: workOrders y revenue siempre en cero, con limitations explicito', async () => {
       prisma.user.findUnique.mockResolvedValue({ id: supplierAdminId, status: UserStatus.ACTIVE });
 
       const result = await service.getSummary(supplierAdminId, Role.SUPPLIER_ADMIN, {});
 
       expect(result.scope.supplierId).toBe(supplierId);
+      expect(result.scope.supplierName).toBe(supplierName);
       expect(result.activeUsers).toBe(1);
       expect(result.billedRevenue).toBe(0);
       expect(Object.values(result.workOrdersByStatus).every((v) => v === 0)).toBe(true);
       // No debe tocar workOrder/invoice del taller en absoluto
       expect((prisma.workOrder as any).groupBy).not.toHaveBeenCalled();
       expect((prisma.invoice as any).aggregate).not.toHaveBeenCalled();
+      // Hallazgo de review: el cero debe venir acompañado de un motivo explicito,
+      // para que el frontend (WX-096) no lo confunda con "sin actividad real".
+      expect(result.limitations).toHaveLength(1);
+      expect(result.limitations[0]).toMatch(/no están disponibles para proveedores/);
     });
 
     it('intenta ?supplierId=otro → se ignora', async () => {
@@ -207,6 +225,52 @@ describe('ReportsService', () => {
       const ordenes = doc.sections.find((s) => s.heading === 'Órdenes de trabajo por estado');
       const completedRow = ordenes?.table.rows.find((r) => r[0] === WorkOrderStatus.COMPLETED);
       expect(completedRow?.[1]).toBe(summary.workOrdersByStatus[WorkOrderStatus.COMPLETED]);
+    });
+
+    it('el subtitulo muestra el NOMBRE del taller, no el id crudo (hallazgo de review)', async () => {
+      prisma.workshop.findUnique.mockResolvedValue({
+        id: workshopId,
+        adminId: workshopAdminId,
+        name: workshopName,
+      });
+      defaultMocks();
+
+      const doc = await service.exportSummary(workshopAdminId, Role.WORKSHOP_ADMIN, {});
+
+      expect(doc.subtitle).toContain(workshopName);
+      expect(doc.subtitle).not.toContain(workshopId);
+    });
+
+    it('el subtitulo muestra el NOMBRE del proveedor, no el id crudo', async () => {
+      prisma.supplier.findUnique.mockResolvedValue({
+        id: supplierId,
+        adminId: supplierAdminId,
+        name: supplierName,
+      });
+      prisma.user.findUnique.mockResolvedValue({ id: supplierAdminId, status: UserStatus.ACTIVE });
+
+      const doc = await service.exportSummary(supplierAdminId, Role.SUPPLIER_ADMIN, {});
+
+      expect(doc.subtitle).toContain(supplierName);
+      expect(doc.subtitle).not.toContain(supplierId);
+
+      const limitSection = doc.sections.find((s) => s.heading === 'Limitaciones de este reporte');
+      expect(limitSection).toBeDefined();
+      expect(limitSection?.table.rows).toHaveLength(1);
+    });
+
+    it('SUPER_ADMIN / WORKSHOP_ADMIN con limitations vacio: el export NO agrega la seccion de limitaciones', async () => {
+      prisma.workshop.findUnique.mockResolvedValue({
+        id: workshopId,
+        adminId: workshopAdminId,
+        name: workshopName,
+      });
+      defaultMocks();
+
+      const doc = await service.exportSummary(workshopAdminId, Role.WORKSHOP_ADMIN, {});
+
+      const limitSection = doc.sections.find((s) => s.heading === 'Limitaciones de este reporte');
+      expect(limitSection).toBeUndefined();
     });
   });
 });

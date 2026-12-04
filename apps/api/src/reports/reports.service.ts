@@ -7,7 +7,9 @@ import { ExportDocument } from './export/export-document';
 export interface ReportScope {
   role: Role;
   workshopId: string | null;
+  workshopName: string | null;
   supplierId: string | null;
+  supplierName: string | null;
 }
 
 export interface ReportSummary {
@@ -16,6 +18,12 @@ export interface ReportSummary {
   activeUsers: number;
   workOrdersByStatus: Record<WorkOrderStatus, number>;
   billedRevenue: number;
+  // WX-092/093/094 (hallazgo de review 🟠): para SUPPLIER_ADMIN,
+  // workOrdersByStatus/billedRevenue son ceros "forzados" porque el schema
+  // no vincula Supplier con WorkOrder/Invoice — no porque no haya actividad.
+  // Este array distingue ese caso de un cero real, para que el frontend
+  // (WX-096) no lo malinterprete. Vacío para SUPER_ADMIN/WORKSHOP_ADMIN.
+  limitations: string[];
 }
 
 @Injectable()
@@ -86,16 +94,22 @@ export class ReportsService {
 
     switch (role) {
       case Role.SUPER_ADMIN:
-        return this.buildWorkshopScopedSummary(role, dateRange, null);
+        return this.buildWorkshopScopedSummary(role, dateRange, null, null);
 
       case Role.WORKSHOP_ADMIN: {
         const workshop = await this.getWorkshopForAdmin(userId);
-        return this.buildWorkshopScopedSummary(role, dateRange, workshop.id);
+        return this.buildWorkshopScopedSummary(role, dateRange, workshop.id, workshop.name);
       }
 
       case Role.SUPPLIER_ADMIN: {
         const supplier = await this.getSupplierForAdmin(userId);
-        return this.buildSupplierScopedSummary(role, dateRange, supplier.id, userId);
+        return this.buildSupplierScopedSummary(
+          role,
+          dateRange,
+          supplier.id,
+          supplier.name,
+          userId,
+        );
       }
 
       default:
@@ -112,6 +126,7 @@ export class ReportsService {
     role: Role,
     dateRange: { gte?: Date; lte?: Date },
     workshopId: string | null,
+    workshopName: string | null,
   ): Promise<ReportSummary> {
     const workOrderWhere: Prisma.WorkOrderWhereInput = {
       createdAt: dateRange,
@@ -148,7 +163,7 @@ export class ReportsService {
     }
 
     return {
-      scope: { role, workshopId, supplierId: null },
+      scope: { role, workshopId, workshopName, supplierId: null, supplierName: null },
       range: {
         from: dateRange.gte ? dateRange.gte.toISOString() : null,
         to: dateRange.lte ? dateRange.lte.toISOString() : null,
@@ -156,6 +171,7 @@ export class ReportsService {
       activeUsers,
       workOrdersByStatus,
       billedRevenue: this.toNumber(revenueAgg._sum.total),
+      limitations: [],
     };
   }
 
@@ -173,17 +189,23 @@ export class ReportsService {
   //     con datos de talleres ni de otros proveedores).
   // Esto cumple "nunca error 500 ni fuga de datos" y "sin datos → 200 con
   // ceros" de los criterios de aceptación.
+  static readonly SUPPLIER_SCOPE_LIMITATION =
+    'workOrdersByStatus y billedRevenue no están disponibles para proveedores ' +
+    'en el esquema actual (Supplier no tiene relación con WorkOrder/Invoice) — ' +
+    'no significa que el proveedor no tenga actividad, es una limitación del dato.';
+
   private async buildSupplierScopedSummary(
     role: Role,
     dateRange: { gte?: Date; lte?: Date },
     supplierId: string,
+    supplierName: string,
     adminUserId: string,
   ): Promise<ReportSummary> {
     const admin = await this.prisma.user.findUnique({ where: { id: adminUserId } });
     const activeUsers = admin?.status === UserStatus.ACTIVE ? 1 : 0;
 
     return {
-      scope: { role, workshopId: null, supplierId },
+      scope: { role, workshopId: null, workshopName: null, supplierId, supplierName },
       range: {
         from: dateRange.gte ? dateRange.gte.toISOString() : null,
         to: dateRange.lte ? dateRange.lte.toISOString() : null,
@@ -191,6 +213,7 @@ export class ReportsService {
       activeUsers,
       workOrdersByStatus: this.emptyWorkOrdersByStatus(),
       billedRevenue: 0,
+      limitations: [ReportsService.SUPPLIER_SCOPE_LIMITATION],
     };
   }
 
@@ -208,37 +231,49 @@ export class ReportsService {
   toExportDocument(summary: ReportSummary): ExportDocument {
     const rangeLabel = `${summary.range.from ?? 'inicio'} — ${summary.range.to ?? 'hoy'}`;
     const scopeLabel = summary.scope.workshopId
-      ? `Taller: ${summary.scope.workshopId}`
+      ? `Taller: ${summary.scope.workshopName ?? summary.scope.workshopId}`
       : summary.scope.supplierId
-        ? `Proveedor: ${summary.scope.supplierId}`
+        ? `Proveedor: ${summary.scope.supplierName ?? summary.scope.supplierId}`
         : 'Alcance: global (SuperAdmin)';
+
+    const sections = [
+      {
+        heading: 'Indicadores generales',
+        table: {
+          columns: ['Indicador', 'Valor'],
+          rows: [
+            ['Usuarios activos', summary.activeUsers],
+            ['Ingresos facturados (pagados)', summary.billedRevenue],
+          ],
+        },
+      },
+      {
+        heading: 'Órdenes de trabajo por estado',
+        table: {
+          columns: ['Estado', 'Cantidad'],
+          rows: Object.entries(summary.workOrdersByStatus).map(([status, count]) => [
+            status,
+            count,
+          ]),
+        },
+      },
+    ];
+
+    if (summary.limitations.length > 0) {
+      sections.push({
+        heading: 'Limitaciones de este reporte',
+        table: {
+          columns: ['Detalle'],
+          rows: summary.limitations.map((l) => [l]),
+        },
+      });
+    }
 
     return {
       title: 'Reporte gerencial — Resumen WEIXTROM',
       subtitle: `${scopeLabel} · Rango: ${rangeLabel}`,
       generatedAt: new Date(),
-      sections: [
-        {
-          heading: 'Indicadores generales',
-          table: {
-            columns: ['Indicador', 'Valor'],
-            rows: [
-              ['Usuarios activos', summary.activeUsers],
-              ['Ingresos facturados (pagados)', summary.billedRevenue],
-            ],
-          },
-        },
-        {
-          heading: 'Órdenes de trabajo por estado',
-          table: {
-            columns: ['Estado', 'Cantidad'],
-            rows: Object.entries(summary.workOrdersByStatus).map(([status, count]) => [
-              status,
-              count,
-            ]),
-          },
-        },
-      ],
+      sections,
     };
   }
 }
