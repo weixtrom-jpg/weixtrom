@@ -15,7 +15,13 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { UploadsService } from './uploads.service';
 
 const FOLDER_REGEX = /^[a-zA-Z0-9_-]+$/;
-const MAX_FILE_SIZE = 5 * 1024 * 1024;
+// Límite de Multer a nivel de transporte: con margen holgado por encima del máximo de negocio
+// (video, 25MB) para que un archivo demasiado grande llegue a UploadsService.validateFile y
+// reciba el 400 con mensaje claro ("excede el tamaño máximo...") en vez del 413 genérico de
+// Multer. Solo un payload muy por encima de cualquier límite razonable cae en el 413 de Multer.
+// La validación de negocio por tipo de archivo (imagen/PDF/excel 5MB, video 25MB) la hace
+// UploadsService.validateFile.
+const MULTER_MAX_FILE_SIZE = 40 * 1024 * 1024;
 
 @ApiTags('Uploads')
 @Controller('uploads')
@@ -29,7 +35,7 @@ export class UploadsController {
   @ApiOperation({ summary: 'Subir un archivo (imagen o PDF)' })
   @ApiConsumes('multipart/form-data')
   @ApiQuery({ name: 'folder', required: false, type: String })
-  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_FILE_SIZE } }))
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MULTER_MAX_FILE_SIZE } }))
   upload(
     @UploadedFile() file: Express.Multer.File,
     @Query('folder') folder?: string,

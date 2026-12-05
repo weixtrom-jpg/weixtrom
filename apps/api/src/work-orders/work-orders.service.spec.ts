@@ -282,6 +282,7 @@ describe('WorkOrdersService', () => {
         const tx = {
           workOrder: { update: jest.fn().mockResolvedValue(updatedOrder) },
           workOrderStatusChange: { create: jest.fn().mockResolvedValue({}) },
+          interventionStep: { upsert: jest.fn().mockResolvedValue({}) },
         };
         return fn(tx);
       });
@@ -336,8 +337,12 @@ describe('WorkOrdersService', () => {
       ).rejects.toThrow(BadRequestException);
     });
 
-    it('PAUSED -> IN_PROGRESS: OK', async () => {
+    it('PAUSED -> IN_PROGRESS: OK (se pausó desde IN_PROGRESS)', async () => {
       prisma.workOrder.findUnique.mockResolvedValue(makeWo(WorkOrderStatus.PAUSED));
+      prisma.workOrderStatusChange.findFirst.mockResolvedValue({
+        fromStatus: WorkOrderStatus.IN_PROGRESS,
+        toStatus: WorkOrderStatus.PAUSED,
+      });
       const updated = { ...mockWorkOrder, status: WorkOrderStatus.IN_PROGRESS };
       mockTransaction(updated);
 
@@ -349,13 +354,108 @@ describe('WorkOrdersService', () => {
       expect(result.status).toBe(WorkOrderStatus.IN_PROGRESS);
     });
 
-    it('IN_PROGRESS -> COMPLETED con steps pendientes lanza BadRequestException', async () => {
+    it('IN_PROGRESS -> PARTS_RECEIVED: OK, reason fijo "Repuestos recibidos por taller"', async () => {
+      prisma.workOrder.findUnique.mockResolvedValue(makeWo(WorkOrderStatus.IN_PROGRESS));
+      const updated = { ...mockWorkOrder, status: WorkOrderStatus.PARTS_RECEIVED };
+      let capturedReason: string | undefined;
+      (prisma as any).$transaction.mockImplementation(async (fn: any) => {
+        const tx = {
+          workOrder: { update: jest.fn().mockResolvedValue(updated) },
+          workOrderStatusChange: {
+            create: jest.fn().mockImplementation((args: any) => {
+              capturedReason = args.data.reason;
+              return Promise.resolve({});
+            }),
+          },
+          interventionStep: { upsert: jest.fn().mockResolvedValue({}) },
+        };
+        return fn(tx);
+      });
+
+      const result = await service.updateStatus(
+        workOrderId, technicianId, Role.TECHNICIAN,
+        { status: WorkOrderStatus.PARTS_RECEIVED, notes: 'nota irrelevante' },
+      );
+
+      expect(result.status).toBe(WorkOrderStatus.PARTS_RECEIVED);
+      expect(capturedReason).toBe('Repuestos recibidos por taller');
+    });
+
+    it('PARTS_RECEIVED -> COMPLETED: OK, reason fijo "Finalizado por taller"', async () => {
+      prisma.workOrder.findUnique.mockResolvedValue(makeWo(WorkOrderStatus.PARTS_RECEIVED));
+      const updated = { ...mockWorkOrder, status: WorkOrderStatus.COMPLETED };
+      let capturedReason: string | undefined;
+      (prisma as any).$transaction.mockImplementation(async (fn: any) => {
+        const tx = {
+          workOrder: { update: jest.fn().mockResolvedValue(updated) },
+          workOrderStatusChange: {
+            create: jest.fn().mockImplementation((args: any) => {
+              capturedReason = args.data.reason;
+              return Promise.resolve({});
+            }),
+          },
+          interventionStep: { upsert: jest.fn().mockResolvedValue({}) },
+        };
+        return fn(tx);
+      });
+
+      const result = await service.updateStatus(
+        workOrderId, technicianId, Role.TECHNICIAN,
+        { status: WorkOrderStatus.COMPLETED },
+      );
+
+      expect(result.status).toBe(WorkOrderStatus.COMPLETED);
+      expect(capturedReason).toBe('Finalizado por taller');
+    });
+
+    it('IN_PROGRESS -> COMPLETED directo (saltando PARTS_RECEIVED) lanza BadRequestException', async () => {
+      prisma.workOrder.findUnique.mockResolvedValue(makeWo(WorkOrderStatus.IN_PROGRESS));
+
+      await expect(
+        service.updateStatus(
+          workOrderId, technicianId, Role.TECHNICIAN,
+          { status: WorkOrderStatus.COMPLETED },
+        ),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('Pausar desde PARTS_RECEIVED y reanudar vuelve a PARTS_RECEIVED, no a IN_PROGRESS', async () => {
+      prisma.workOrder.findUnique.mockResolvedValue(makeWo(WorkOrderStatus.PAUSED));
+      prisma.workOrderStatusChange.findFirst.mockResolvedValue({
+        fromStatus: WorkOrderStatus.PARTS_RECEIVED,
+        toStatus: WorkOrderStatus.PAUSED,
+      });
+      const updated = { ...mockWorkOrder, status: WorkOrderStatus.PARTS_RECEIVED };
+      let capturedToStatus: string | undefined;
+      (prisma as any).$transaction.mockImplementation(async (fn: any) => {
+        const tx = {
+          workOrder: { update: jest.fn().mockImplementation((args: any) => {
+            capturedToStatus = args.data.status;
+            return Promise.resolve(updated);
+          }) },
+          workOrderStatusChange: { create: jest.fn().mockResolvedValue({}) },
+          interventionStep: { upsert: jest.fn().mockResolvedValue({}) },
+        };
+        return fn(tx);
+      });
+
+      // El frontend de "reanudar" siempre pide IN_PROGRESS, sin importar desde donde se pauso.
+      const result = await service.updateStatus(
+        workOrderId, technicianId, Role.TECHNICIAN,
+        { status: WorkOrderStatus.IN_PROGRESS },
+      );
+
+      expect(capturedToStatus).toBe(WorkOrderStatus.PARTS_RECEIVED);
+      expect(result.status).toBe(WorkOrderStatus.PARTS_RECEIVED);
+    });
+
+    it('PARTS_RECEIVED -> COMPLETED con steps pendientes lanza BadRequestException', async () => {
       const steps = [
         { id: 'step-1', status: InterventionStepStatus.DONE },
         { id: 'step-2', status: InterventionStepStatus.PENDING },
       ];
       prisma.workOrder.findUnique.mockResolvedValue(
-        makeWo(WorkOrderStatus.IN_PROGRESS, steps),
+        makeWo(WorkOrderStatus.PARTS_RECEIVED, steps),
       );
 
       await expect(
@@ -476,6 +576,27 @@ describe('WorkOrdersService', () => {
       await expect(
         service.createInterventionStep(workOrderId, technicianId, Role.TECHNICIAN, dto),
       ).rejects.toThrow(BadRequestException);
+    });
+
+    it.each([
+      InterventionStepType.PARTS_RECEIVED,
+      InterventionStepType.REPAIR_COMPLETED,
+      InterventionStepType.INTERVENTION_STARTED,
+    ])('intento manual de crear paso %s lanza BadRequestException', async (type) => {
+      prisma.workOrder.findUnique.mockResolvedValue({
+        ...mockWorkOrder,
+        technicianId,
+        status: WorkOrderStatus.IN_PROGRESS,
+        quotation: { diagnosticRequest: { clientId } },
+      });
+
+      await expect(
+        service.createInterventionStep(workOrderId, technicianId, Role.TECHNICIAN, {
+          type,
+          notes: 'intento manual',
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.interventionStep.create).not.toHaveBeenCalled();
     });
   });
 

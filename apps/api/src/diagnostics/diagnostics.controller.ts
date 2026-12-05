@@ -19,6 +19,7 @@ import {
   DiagnoseDto,
   ListDiagnosticsQueryDto,
   RespondDiagnosticDto,
+  DeclineDiagnosticDto,
   SelectWorkshopDto,
 } from './dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -74,6 +75,18 @@ export class DiagnosticsController {
     @Body() dto: RespondDiagnosticDto,
   ) {
     return this.diagnostics.respond(id, userId, dto);
+  }
+
+  @Post(':id/decline')
+  @Roles(Role.WORKSHOP_ADMIN)
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({ summary: 'Taller rechaza una solicitud de diagnóstico' })
+  decline(
+    @CurrentUser('id') userId: string,
+    @Param('id') id: string,
+    @Body() dto: DeclineDiagnosticDto,
+  ) {
+    return this.diagnostics.decline(id, userId, dto);
   }
 
   @Post(':id/select-workshop')

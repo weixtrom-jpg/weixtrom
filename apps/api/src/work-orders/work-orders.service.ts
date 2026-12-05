@@ -9,6 +9,7 @@ import {
   Role,
   WorkOrderStatus,
   InterventionStepStatus,
+  InterventionStepType,
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationService } from '../notifications/notification.service';
@@ -260,11 +261,37 @@ export class WorkOrdersService {
 
   // ─── updateStatus ────────────
 
+  // Repuestos recibidos y finalización ahora son pasos obligatorios y secuenciales:
+  // IN_PROGRESS -> PARTS_RECEIVED -> COMPLETED. PAUSED puede volver a cualquiera de los
+  // dos estados activos, dependiendo de desde dónde se pausó (ver resolveResumeStatus).
   private static readonly VALID_TRANSITIONS: Record<string, WorkOrderStatus[]> = {
     [WorkOrderStatus.ASSIGNED]: [WorkOrderStatus.IN_PROGRESS],
-    [WorkOrderStatus.IN_PROGRESS]: [WorkOrderStatus.PAUSED, WorkOrderStatus.COMPLETED],
-    [WorkOrderStatus.PAUSED]: [WorkOrderStatus.IN_PROGRESS],
+    [WorkOrderStatus.IN_PROGRESS]: [WorkOrderStatus.PAUSED, WorkOrderStatus.PARTS_RECEIVED],
+    [WorkOrderStatus.PARTS_RECEIVED]: [WorkOrderStatus.PAUSED, WorkOrderStatus.COMPLETED],
+    [WorkOrderStatus.PAUSED]: [WorkOrderStatus.IN_PROGRESS, WorkOrderStatus.PARTS_RECEIVED],
   };
+
+  // Al reanudar (salir de PAUSED), el destino real depende de desde dónde se pausó,
+  // sin importar qué status pidió literalmente el cliente (el botón "reanudar" del
+  // frontend siempre pide IN_PROGRESS, pero ahora hay dos estados activos posibles).
+  private async resolveResumeStatus(
+    workOrderId: string,
+    requestedStatus: WorkOrderStatus,
+  ): Promise<WorkOrderStatus> {
+    const lastPause = await this.prisma.workOrderStatusChange.findFirst({
+      where: { workOrderId, toStatus: WorkOrderStatus.PAUSED },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    if (
+      lastPause?.fromStatus === WorkOrderStatus.IN_PROGRESS ||
+      lastPause?.fromStatus === WorkOrderStatus.PARTS_RECEIVED
+    ) {
+      return lastPause.fromStatus;
+    }
+
+    return requestedStatus;
+  }
 
   async updateStatus(
     workOrderId: string,
@@ -282,6 +309,8 @@ export class WorkOrdersService {
       },
     });
 
+    let targetStatus = dto.status;
+
     // Cancelar: solo WORKSHOP_ADMIN
     if (dto.status === WorkOrderStatus.CANCELLED) {
       if (role !== Role.WORKSHOP_ADMIN) {
@@ -294,25 +323,29 @@ export class WorkOrdersService {
     } else if (dto.status === WorkOrderStatus.CREATED) {
       throw new BadRequestException('No se puede volver al estado CREATED');
     } else {
+      if (wo.status === WorkOrderStatus.PAUSED) {
+        targetStatus = await this.resolveResumeStatus(workOrderId, dto.status);
+      }
+
       // Validar transiciones permitidas
       const allowed =
         WorkOrdersService.VALID_TRANSITIONS[wo.status] || [];
-      if (!allowed.includes(dto.status)) {
+      if (!allowed.includes(targetStatus)) {
         throw new BadRequestException(
-          `Transicion no valida: ${wo.status} → ${dto.status}`,
+          `Transicion no valida: ${wo.status} → ${targetStatus}`,
         );
       }
     }
 
     // WX-069: motivo obligatorio al pausar
-    if (dto.status === WorkOrderStatus.PAUSED && !dto.notes?.trim()) {
+    if (targetStatus === WorkOrderStatus.PAUSED && !dto.notes?.trim()) {
       throw new BadRequestException(
         'Debe indicar un motivo para pausar la orden de trabajo',
       );
     }
 
     // Al completar, verificar que todos los pasos esten DONE
-    if (dto.status === WorkOrderStatus.COMPLETED) {
+    if (targetStatus === WorkOrderStatus.COMPLETED) {
       const steps = (wo as any).interventionSteps || [];
       const pending = steps.filter(
         (s: any) => s.status !== InterventionStepStatus.DONE,
@@ -324,10 +357,27 @@ export class WorkOrdersService {
       }
     }
 
+    // Transiciones "de primera vez" (no reanudación) que fijan un reason exacto
+    // y dejan registrado un paso de intervencion automático, igual que ya se hace
+    // con el texto fijo de asignación de técnico.
+    const isFirstTimeToParts =
+      wo.status === WorkOrderStatus.IN_PROGRESS && targetStatus === WorkOrderStatus.PARTS_RECEIVED;
+    const isFirstTimeToCompleted =
+      wo.status === WorkOrderStatus.PARTS_RECEIVED && targetStatus === WorkOrderStatus.COMPLETED;
+    const isFirstTimeToInProgress =
+      wo.status === WorkOrderStatus.ASSIGNED && targetStatus === WorkOrderStatus.IN_PROGRESS;
+
+    let reason = dto.notes;
+    if (isFirstTimeToParts) {
+      reason = 'Repuestos recibidos por taller';
+    } else if (isFirstTimeToCompleted) {
+      reason = 'Finalizado por taller';
+    }
+
     const updated = await this.prisma.$transaction(async (tx) => {
       const order = await tx.workOrder.update({
         where: { id: workOrderId },
-        data: { status: dto.status },
+        data: { status: targetStatus },
         include: this.detailInclude,
       });
 
@@ -335,11 +385,65 @@ export class WorkOrdersService {
         data: {
           workOrderId,
           fromStatus: wo.status,
-          toStatus: dto.status,
+          toStatus: targetStatus,
           changedBy: userId,
-          reason: dto.notes,
+          reason,
         },
       });
+
+      if (isFirstTimeToInProgress) {
+        await tx.interventionStep.upsert({
+          where: { workOrderId_type: { workOrderId, type: InterventionStepType.INTERVENTION_STARTED } },
+          create: {
+            workOrderId,
+            type: InterventionStepType.INTERVENTION_STARTED,
+            status: InterventionStepStatus.DONE,
+            completedAt: new Date(),
+            completedBy: userId,
+          },
+          update: {
+            status: InterventionStepStatus.DONE,
+            completedAt: new Date(),
+            completedBy: userId,
+          },
+        });
+      }
+
+      if (isFirstTimeToParts) {
+        await tx.interventionStep.upsert({
+          where: { workOrderId_type: { workOrderId, type: InterventionStepType.PARTS_RECEIVED } },
+          create: {
+            workOrderId,
+            type: InterventionStepType.PARTS_RECEIVED,
+            status: InterventionStepStatus.DONE,
+            completedAt: new Date(),
+            completedBy: userId,
+          },
+          update: {
+            status: InterventionStepStatus.DONE,
+            completedAt: new Date(),
+            completedBy: userId,
+          },
+        });
+      }
+
+      if (isFirstTimeToCompleted) {
+        await tx.interventionStep.upsert({
+          where: { workOrderId_type: { workOrderId, type: InterventionStepType.REPAIR_COMPLETED } },
+          create: {
+            workOrderId,
+            type: InterventionStepType.REPAIR_COMPLETED,
+            status: InterventionStepStatus.DONE,
+            completedAt: new Date(),
+            completedBy: userId,
+          },
+          update: {
+            status: InterventionStepStatus.DONE,
+            completedAt: new Date(),
+            completedBy: userId,
+          },
+        });
+      }
 
       return order;
     });
@@ -350,7 +454,7 @@ export class WorkOrdersService {
       await this.notifications.createInAppNotification({
         userId: clientId,
         title: 'Orden de trabajo actualizada',
-        body: `Tu orden #${workOrderId.slice(-6)} cambio a estado: ${dto.status}`,
+        body: `Tu orden #${workOrderId.slice(-6)} cambio a estado: ${targetStatus}`,
         type: 'WORK_ORDER_STATUS_CHANGE',
         entityId: workOrderId,
       });
@@ -361,6 +465,14 @@ export class WorkOrdersService {
 
   // ─── createInterventionStep ────────────
 
+  // Estos 3 tipos de paso ahora se crean únicamente como efecto automático del cambio
+  // de estado vía PATCH /:id/status (ver updateStatus). No se pueden crear a mano aquí.
+  private static readonly AUTO_MANAGED_STEP_TYPES: InterventionStepType[] = [
+    InterventionStepType.INTERVENTION_STARTED,
+    InterventionStepType.PARTS_RECEIVED,
+    InterventionStepType.REPAIR_COMPLETED,
+  ];
+
   async createInterventionStep(
     workOrderId: string,
     userId: string,
@@ -368,6 +480,12 @@ export class WorkOrdersService {
     dto: CreateInterventionStepDto,
   ) {
     const wo = await this.assertAccessToWorkOrder(workOrderId, userId, role);
+
+    if (WorkOrdersService.AUTO_MANAGED_STEP_TYPES.includes(dto.type)) {
+      throw new BadRequestException(
+        `El paso de tipo ${dto.type} se crea automáticamente al cambiar el estado de la orden, no se puede crear manualmente`,
+      );
+    }
 
     if (wo.status !== WorkOrderStatus.IN_PROGRESS) {
       throw new BadRequestException(

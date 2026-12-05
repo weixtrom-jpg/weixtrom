@@ -4,6 +4,7 @@ import {
   IsOptional,
   IsArray,
   IsInt,
+  IsNumber,
   Min,
   MaxLength,
   ValidateNested,
@@ -26,6 +27,14 @@ export class DiagnosticPartDto {
   @IsInt({ message: 'La cantidad debe ser un número entero' })
   @Min(1, { message: 'La cantidad mínima es 1' })
   quantity?: number;
+}
+
+export class DiagnosisServiceDto {
+  @ApiProperty({ example: 'Cambio de balatas', description: 'Nombre del servicio identificado' })
+  @IsString({ message: 'El nombre del servicio debe ser texto' })
+  @IsNotEmpty({ message: 'El nombre del servicio es obligatorio' })
+  @MaxLength(200, { message: 'El nombre del servicio no puede exceder 200 caracteres' })
+  name: string;
 }
 
 export class DiagnoseDto {
@@ -60,4 +69,25 @@ export class DiagnoseDto {
   @ValidateNested({ each: true })
   @Type(() => DiagnosticPartDto)
   parts?: DiagnosticPartDto[];
+
+  @ApiProperty({
+    required: false,
+    example: 3.5,
+    description: 'Horas estimadas para realizar el servicio',
+  })
+  @IsOptional()
+  @IsNumber({}, { message: 'Las horas estimadas deben ser un número' })
+  @Min(0, { message: 'Las horas estimadas no pueden ser negativas' })
+  estimatedHours?: number;
+
+  @ApiProperty({
+    required: false,
+    type: [DiagnosisServiceDto],
+    description: 'Lista de servicios identificados en el diagnóstico',
+  })
+  @IsOptional()
+  @IsArray({ message: 'Los servicios deben ser un arreglo' })
+  @ValidateNested({ each: true })
+  @Type(() => DiagnosisServiceDto)
+  services?: DiagnosisServiceDto[];
 }

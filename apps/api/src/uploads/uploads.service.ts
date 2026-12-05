@@ -14,14 +14,21 @@ import { randomUUID } from 'crypto';
 import * as path from 'path';
 import * as fs from 'fs/promises';
 
-const ALLOWED_MIME_TYPES = [
+const IMAGE_DOC_MIME_TYPES = [
   'image/jpeg',
   'image/png',
   'image/webp',
   'application/pdf',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 ];
 
-const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
+const VIDEO_MIME_TYPES = ['video/mp4', 'video/quicktime'];
+
+const ALLOWED_MIME_TYPES = [...IMAGE_DOC_MIME_TYPES, ...VIDEO_MIME_TYPES];
+
+const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB (imagen/PDF/excel)
+const MAX_VIDEO_SIZE = 25 * 1024 * 1024; // 25 MB (video)
 
 @Injectable()
 export class UploadsService implements OnModuleInit {
@@ -102,9 +109,13 @@ export class UploadsService implements OnModuleInit {
       );
     }
 
-    if (file.size > MAX_FILE_SIZE) {
+    const isVideo = VIDEO_MIME_TYPES.includes(file.mimetype);
+    const maxSize = isVideo ? MAX_VIDEO_SIZE : MAX_FILE_SIZE;
+
+    if (file.size > maxSize) {
       throw new BadRequestException(
-        `El archivo excede el tamaño máximo de 5 MB (${(file.size / 1024 / 1024).toFixed(2)} MB).`,
+        `El archivo excede el tamaño máximo de ${maxSize / 1024 / 1024} MB ` +
+          `(${(file.size / 1024 / 1024).toFixed(2)} MB).`,
       );
     }
   }
@@ -115,6 +126,10 @@ export class UploadsService implements OnModuleInit {
       'image/png': 'png',
       'image/webp': 'webp',
       'application/pdf': 'pdf',
+      'application/vnd.ms-excel': 'xls',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx',
+      'video/mp4': 'mp4',
+      'video/quicktime': 'mov',
     };
     return mimeToExt[mimetype] || 'bin';
   }

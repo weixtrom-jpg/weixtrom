@@ -7,13 +7,14 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import { Prisma, DiagnosticRequestStatus, Role, UserStatus } from '@prisma/client';
+import { Prisma, DiagnosticRequestStatus, MediaType, Role, UserStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { NotificationService } from '../notifications/notification.service';
 import { CreateDiagnosticRequestDto } from './dto/create-diagnostic-request.dto';
 import { DiagnoseDto } from './dto/diagnose.dto';
 import { RespondDiagnosticDto } from './dto/respond-diagnostic.dto';
+import { DeclineDiagnosticDto } from './dto/decline-diagnostic.dto';
 import { SelectWorkshopDto } from './dto/select-workshop.dto';
 
 @Injectable()
@@ -42,17 +43,29 @@ export class DiagnosticsService {
       throw new ForbiddenException('No puedes solicitar diagnóstico para un vehículo que no te pertenece');
     }
 
+    const photoCreates = (dto.photoUrls ?? []).map((url) => ({
+      url,
+      type: MediaType.PHOTO,
+    }));
+    const videoCreate = dto.videoUrl
+      ? [{ url: dto.videoUrl, type: MediaType.VIDEO }]
+      : [];
+    const mediaCreates = [...photoCreates, ...videoCreate];
+
     const request = await this.prisma.diagnosticRequest.create({
       data: {
         vehicleId: dto.vehicleId,
         clientId,
         description: dto.description,
-        serviceCategory: dto.serviceCategory,
+        serviceCategories: dto.serviceCategories,
         availabilityText: dto.availabilityText,
         preferredDate: dto.preferredDate ? new Date(dto.preferredDate) : undefined,
         status: DiagnosticRequestStatus.PENDING,
+        ...(mediaCreates.length && {
+          photos: { create: mediaCreates },
+        }),
       },
-      include: { vehicle: true },
+      include: { vehicle: true, photos: true },
     });
 
     await this.audit.log({
@@ -157,7 +170,7 @@ export class DiagnosticsService {
       include: {
         vehicle: true,
         photos: true,
-        diagnosis: { include: { parts: true } },
+        diagnosis: { include: { parts: true, services: true } },
         workshopResponses: {
           include: {
             workshop: {
@@ -295,11 +308,19 @@ export class DiagnosticsService {
           diagnosticRequestId: requestId,
           findings: dto.findings,
           recommendation: dto.recommendation,
+          estimatedHours: dto.estimatedHours,
           ...(dto.parts?.length && {
             parts: {
               create: dto.parts.map((p) => ({
                 name: p.name,
                 quantity: p.quantity ?? 1,
+              })),
+            },
+          }),
+          ...(dto.services?.length && {
+            services: {
+              create: dto.services.map((s) => ({
+                name: s.name,
               })),
             },
           }),
@@ -319,12 +340,22 @@ export class DiagnosticsService {
       action: 'DIAGNOSE_REQUEST',
       entity: 'DiagnosticRequest',
       entityId: requestId,
-      newValue: { findings: dto.findings, recommendation: dto.recommendation, parts: dto.parts },
+      newValue: {
+        findings: dto.findings,
+        recommendation: dto.recommendation,
+        parts: dto.parts,
+        estimatedHours: dto.estimatedHours,
+        services: dto.services,
+      },
     });
 
     return this.prisma.diagnosticRequest.findUnique({
       where: { id: requestId },
-      include: { vehicle: true, diagnosis: { include: { parts: true } }, photos: true },
+      include: {
+        vehicle: true,
+        diagnosis: { include: { parts: true, services: true } },
+        photos: true,
+      },
     });
   }
 
@@ -364,6 +395,10 @@ export class DiagnosticsService {
       throw new ConflictException('Tu taller ya respondió a esta solicitud');
     }
 
+    if (Number(dto.estimatedPrice) <= 0) {
+      throw new BadRequestException('El precio estimado debe ser mayor a 0');
+    }
+
     const response = await this.prisma.workshopResponse.create({
       data: {
         diagnosticRequestId: requestId,
@@ -371,6 +406,7 @@ export class DiagnosticsService {
         proposedDate: new Date(dto.proposedDate),
         proposedTime: dto.proposedTime,
         comment: dto.comment,
+        estimatedPrice: dto.estimatedPrice,
       },
       include: {
         workshop: {
@@ -384,7 +420,7 @@ export class DiagnosticsService {
       action: 'RESPOND_DIAGNOSTIC_REQUEST',
       entity: 'WorkshopResponse',
       entityId: response.id,
-      newValue: { workshopId: workshop.id, proposedDate: dto.proposedDate },
+      newValue: { workshopId: workshop.id, proposedDate: dto.proposedDate, estimatedPrice: dto.estimatedPrice },
     });
 
     this.notifications.createInAppNotification({
@@ -396,6 +432,91 @@ export class DiagnosticsService {
     }).catch(() => {});
 
     return response;
+  }
+
+  // ─── Taller rechaza una solicitud ────────────
+
+  async decline(requestId: string, workshopAdminId: string, dto: DeclineDiagnosticDto) {
+    const workshop = await this.prisma.workshop.findUnique({
+      where: { adminId: workshopAdminId },
+    });
+
+    if (!workshop) {
+      throw new NotFoundException('No tienes un taller asociado');
+    }
+
+    const request = await this.prisma.diagnosticRequest.findUnique({
+      where: { id: requestId },
+    });
+
+    if (!request) {
+      throw new NotFoundException('Solicitud de diagnóstico no encontrada');
+    }
+
+    if (request.status !== DiagnosticRequestStatus.PENDING) {
+      throw new BadRequestException('Solo se puede rechazar solicitudes en estado PENDING');
+    }
+
+    let response;
+    try {
+      response = await this.prisma.workshopResponse.create({
+        data: {
+          diagnosticRequestId: requestId,
+          workshopId: workshop.id,
+          declined: true,
+          declineReason: dto.reason,
+        },
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw new ConflictException('Tu taller ya respondió a esta solicitud');
+      }
+      throw error;
+    }
+
+    await this.audit.log({
+      userId: workshopAdminId,
+      action: 'DECLINE_DIAGNOSTIC_REQUEST',
+      entity: 'WorkshopResponse',
+      entityId: response.id,
+      newValue: { workshopId: workshop.id, reason: dto.reason },
+    });
+
+    this.notifySuperAdminsOfDecline(workshop.name, dto.reason, requestId).catch(() => {});
+
+    return response;
+  }
+
+  // ─── Notificar a SUPER_ADMIN cuando un taller rechaza una solicitud ────────────
+
+  private async notifySuperAdminsOfDecline(workshopName: string, reason: string, requestId: string) {
+    try {
+      const superAdmins = await this.prisma.user.findMany({
+        where: { role: Role.SUPER_ADMIN },
+        select: { id: true },
+      });
+
+      const results = await Promise.allSettled(
+        superAdmins.map((admin) =>
+          this.notifications.createInAppNotification({
+            userId: admin.id,
+            title: 'Un taller rechazó una solicitud de diagnóstico',
+            body: `${workshopName} rechazó atender la solicitud. Motivo: ${reason}`,
+            type: 'DIAGNOSTIC_REQUEST_DECLINED',
+            entityId: requestId,
+          }),
+        ),
+      );
+
+      const failed = results.filter((r) => r.status === 'rejected').length;
+      if (failed > 0) {
+        this.logger.warn(
+          `DECLINE: ${failed}/${superAdmins.length} notificaciones a SUPER_ADMIN fallaron`,
+        );
+      }
+    } catch (error) {
+      this.logger.error('Error al notificar a SUPER_ADMIN sobre rechazo', error);
+    }
   }
 
   // ─── Cliente elige un taller ────────────
@@ -423,6 +544,10 @@ export class DiagnosticsService {
 
     if (!workshopResponse || workshopResponse.diagnosticRequestId !== requestId) {
       throw new BadRequestException('La respuesta seleccionada no pertenece a esta solicitud');
+    }
+
+    if (workshopResponse.declined) {
+      throw new BadRequestException('No puedes seleccionar un taller que rechazó la solicitud');
     }
 
     const updated = await this.prisma.$transaction(async (tx) => {
@@ -471,7 +596,46 @@ export class DiagnosticsService {
       }).catch(() => {});
     }
 
+    // Avisar a los demás talleres que respondieron (no rechazados) que no fueron seleccionados
+    this.notifyNonSelectedWorkshops(requestId, dto.workshopResponseId).catch(() => {});
+
     return updated;
+  }
+
+  // ─── Notificar a los talleres no seleccionados tras elegir uno ────────────
+
+  private async notifyNonSelectedWorkshops(requestId: string, selectedResponseId: string) {
+    try {
+      const otherResponses = await this.prisma.workshopResponse.findMany({
+        where: {
+          diagnosticRequestId: requestId,
+          declined: false,
+          id: { not: selectedResponseId },
+        },
+        include: { workshop: { select: { adminId: true } } },
+      });
+
+      const results = await Promise.allSettled(
+        otherResponses.map((r) =>
+          this.notifications.createInAppNotification({
+            userId: r.workshop.adminId,
+            title: 'Tu propuesta no fue seleccionada',
+            body: 'Tu propuesta no fue seleccionada para esta solicitud.',
+            type: 'WORKSHOP_NOT_SELECTED',
+            entityId: requestId,
+          }),
+        ),
+      );
+
+      const failed = results.filter((r) => r.status === 'rejected').length;
+      if (failed > 0) {
+        this.logger.warn(
+          `SELECT_WORKSHOP: ${failed}/${otherResponses.length} notificaciones a talleres no seleccionados fallaron`,
+        );
+      }
+    } catch (error) {
+      this.logger.error('Error al notificar talleres no seleccionados', error);
+    }
   }
 
   // ─── Cliente confirma llegada al taller ────────────
