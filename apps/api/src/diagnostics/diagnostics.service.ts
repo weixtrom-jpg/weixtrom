@@ -153,12 +153,34 @@ export class DiagnosticsService {
       this.prisma.diagnosticRequest.count({ where }),
     ]);
 
+    let ownWorkshopId: string | null = null;
+    if (role === Role.WORKSHOP_ADMIN) {
+      const workshop = await this.prisma.workshop.findUnique({ where: { adminId: userId } });
+      ownWorkshopId = workshop?.id ?? null;
+    }
+
     return {
-      data,
+      data: data.map((r) => this.scopeWorkshopResponses(r, role, ownWorkshopId)),
       total,
       page,
       limit,
       totalPages: Math.ceil(total / limit),
+    };
+  }
+
+  // Mientras la puja sigue abierta (PENDING), un taller nunca debe ver el
+  // precio/nombre de talleres competidores — solo su propia respuesta.
+  // El CLIENT y el SUPER_ADMIN siempre ven todas.
+  private scopeWorkshopResponses<
+    T extends { status: DiagnosticRequestStatus; workshopResponses: { workshopId: string }[] },
+  >(request: T, role: Role, ownWorkshopId: string | null): T {
+    if (role !== Role.WORKSHOP_ADMIN) return request;
+
+    return {
+      ...request,
+      workshopResponses: request.workshopResponses.filter(
+        (wr) => wr.workshopId === ownWorkshopId,
+      ),
     };
   }
 
@@ -191,10 +213,12 @@ export class DiagnosticsService {
       throw new ForbiddenException('No tienes acceso a esta solicitud');
     }
 
+    let ownWorkshopId: string | null = null;
     if (role === Role.WORKSHOP_ADMIN) {
       const workshop = await this.prisma.workshop.findUnique({
         where: { adminId: userId },
       });
+      ownWorkshopId = workshop?.id ?? null;
 
       // El taller puede ver solicitudes PENDING (potenciales) o las que ya tomó
       const isAssigned = workshop && request.workshopId === workshop.id;
@@ -207,7 +231,7 @@ export class DiagnosticsService {
       throw new ForbiddenException('No tienes acceso a esta solicitud');
     }
 
-    return request;
+    return this.scopeWorkshopResponses(request, role, ownWorkshopId);
   }
 
   // ─── WX-046 / RF-016: Taller toma solicitud ────────────

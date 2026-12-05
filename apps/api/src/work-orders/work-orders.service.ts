@@ -487,9 +487,10 @@ export class WorkOrdersService {
       );
     }
 
-    if (wo.status !== WorkOrderStatus.IN_PROGRESS) {
+    const stepEligibleStatuses: WorkOrderStatus[] = [WorkOrderStatus.IN_PROGRESS, WorkOrderStatus.PARTS_RECEIVED];
+    if (!stepEligibleStatuses.includes(wo.status)) {
       throw new BadRequestException(
-        'Solo se pueden agregar pasos cuando la orden esta EN PROGRESO',
+        'Solo se pueden agregar pasos cuando la orden esta EN PROGRESO o con repuestos recibidos',
       );
     }
 

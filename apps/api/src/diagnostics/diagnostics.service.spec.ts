@@ -614,6 +614,26 @@ describe('DiagnosticsService', () => {
       expect(findCall.skip).toBe(5);
       expect(findCall.take).toBe(5);
     });
+
+    it('WORKSHOP_ADMIN: no debe ver el precio/nombre de talleres competidores en el listado', async () => {
+      prisma.workshop.findUnique.mockResolvedValue({ id: 'ws-1', adminId: 'wa-1' });
+      prisma.diagnosticRequest.findMany.mockResolvedValue([
+        {
+          id: 'dr-1',
+          status: DiagnosticRequestStatus.PENDING,
+          workshopResponses: [
+            { id: 'wr-1', workshopId: 'ws-1', estimatedPrice: 100000 },
+            { id: 'wr-2', workshopId: 'ws-2', estimatedPrice: 999999 },
+          ],
+        },
+      ]);
+      prisma.diagnosticRequest.count.mockResolvedValue(1);
+
+      const result = await service.findAll('wa-1', Role.WORKSHOP_ADMIN, {});
+
+      expect(result.data[0].workshopResponses).toHaveLength(1);
+      expect(result.data[0].workshopResponses[0].workshopId).toBe('ws-1');
+    });
   });
 
   // ─── findOne ────────────
@@ -683,6 +703,47 @@ describe('DiagnosticsService', () => {
       await expect(
         service.findOne('dr-1', 'sup-1', Role.SUPPLIER_ADMIN),
       ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('WORKSHOP_ADMIN con solicitud PENDING: solo debe ver su propia respuesta, nunca el precio/nombre de talleres competidores', async () => {
+      prisma.workshop.findUnique.mockResolvedValue({ id: 'ws-1', adminId: 'wa-1' });
+      prisma.diagnosticRequest.findUnique.mockResolvedValue({
+        id: 'dr-1',
+        clientId: 'client-1',
+        status: DiagnosticRequestStatus.PENDING,
+        workshopId: null,
+        vehicle: {},
+        photos: [],
+        diagnosis: null,
+        workshopResponses: [
+          { id: 'wr-1', workshopId: 'ws-1', estimatedPrice: 100000, workshop: { id: 'ws-1', name: 'Taller A' } },
+          { id: 'wr-2', workshopId: 'ws-2', estimatedPrice: 999999, workshop: { id: 'ws-2', name: 'Taller B' } },
+        ],
+      });
+
+      const result = await service.findOne('dr-1', 'wa-1', Role.WORKSHOP_ADMIN);
+
+      expect(result.workshopResponses).toHaveLength(1);
+      expect(result.workshopResponses[0].workshopId).toBe('ws-1');
+    });
+
+    it('CLIENT debe ver TODAS las respuestas de los talleres (nombre y precio visibles)', async () => {
+      prisma.diagnosticRequest.findUnique.mockResolvedValue({
+        id: 'dr-1',
+        clientId: 'client-1',
+        status: DiagnosticRequestStatus.PENDING,
+        vehicle: {},
+        photos: [],
+        diagnosis: null,
+        workshopResponses: [
+          { id: 'wr-1', workshopId: 'ws-1', estimatedPrice: 100000, workshop: { id: 'ws-1', name: 'Taller A' } },
+          { id: 'wr-2', workshopId: 'ws-2', estimatedPrice: 999999, workshop: { id: 'ws-2', name: 'Taller B' } },
+        ],
+      });
+
+      const result = await service.findOne('dr-1', 'client-1', Role.CLIENT);
+
+      expect(result.workshopResponses).toHaveLength(2);
     });
   });
 
