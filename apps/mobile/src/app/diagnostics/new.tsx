@@ -9,8 +9,11 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
+  Image,
 } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
+import * as ImagePicker from 'expo-image-picker';
+import { Ionicons } from '@expo/vector-icons';
 import { api } from '../../lib/api';
 import { useModal } from '../../contexts/ModalContext';
 import { colors, typography, radii, shadows, sizes, spacing } from '../../theme/tokens';
@@ -43,7 +46,52 @@ interface DiagnosticRequest {
 interface FormErrors {
   vehicleId?: string;
   description?: string;
+  serviceCategories?: string;
+  availabilityText?: string;
 }
+
+interface PickedMedia {
+  uri: string;
+  fileName: string;
+  mimeType: string;
+}
+
+// ---- Constants ----
+
+const DESCRIPTION_MAX_LENGTH = 200;
+const AVAILABILITY_MAX_LENGTH = 200;
+const MAX_CATEGORIES = 8;
+const MAX_PHOTOS = 5;
+
+const SERVICE_CATEGORY_LABELS: Record<string, string> = {
+  COOLING_SYSTEM: 'Sistema de enfriamiento',
+  BRAKES: 'Frenos',
+  SUSPENSION: 'Suspension',
+  ELECTRICAL: 'Electrico',
+  ENGINE: 'Motor',
+  TIRES: 'Llantas',
+  BATTERY: 'Bateria',
+  OIL_CHANGE: 'Cambio de aceite',
+  TECH_INSPECTION: 'Tecnomecanica',
+  BODYWORK: 'Carroceria',
+  OTHER: 'Otro',
+};
+
+const CATEGORY_GROUPS: { title: string; subtitle?: string; categories: string[] }[] = [
+  {
+    title: 'Mantenimiento preventivo basico',
+    categories: ['OIL_CHANGE', 'TIRES', 'BATTERY', 'TECH_INSPECTION'],
+  },
+  {
+    title: 'Mantenimiento correctivo y profundo',
+    categories: ['BRAKES', 'SUSPENSION', 'ENGINE', 'ELECTRICAL', 'BODYWORK', 'COOLING_SYSTEM'],
+  },
+  {
+    title: 'Diagnostico',
+    subtitle: 'No se que tiene mi vehiculo',
+    categories: ['OTHER'],
+  },
+];
 
 // ---- Component ----
 
@@ -57,9 +105,15 @@ export default function NewDiagnostic() {
 
   const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(null);
   const [description, setDescription] = useState('');
+  const [availabilityText, setAvailabilityText] = useState('');
+  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
+  const [photos, setPhotos] = useState<PickedMedia[]>([]);
+  const [video, setVideo] = useState<PickedMedia | null>(null);
+
   const [errors, setErrors] = useState<FormErrors>({});
   const [serverError, setServerError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<string | null>(null);
 
   // Load user vehicles on focus
   useFocusEffect(
@@ -92,6 +146,80 @@ export default function NewDiagnostic() {
     }, []),
   );
 
+  function toggleCategory(category: string) {
+    setSelectedCategories((prev) => {
+      if (prev.includes(category)) {
+        return prev.filter((c) => c !== category);
+      }
+      if (prev.length >= MAX_CATEGORIES) {
+        setErrors((e) => ({ ...e, serviceCategories: `No puedes seleccionar mas de ${MAX_CATEGORIES} categorias` }));
+        return prev;
+      }
+      setErrors((e) => ({ ...e, serviceCategories: undefined }));
+      return [...prev, category];
+    });
+  }
+
+  async function pickPhotos() {
+    const remaining = MAX_PHOTOS - photos.length;
+    if (remaining <= 0) return;
+
+    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (status !== 'granted') {
+      showAlert('Permiso requerido', 'Necesitamos acceso a tus fotos para adjuntarlas a la solicitud.');
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsMultipleSelection: remaining > 1,
+      selectionLimit: remaining,
+      quality: 0.8,
+    });
+
+    if (result.canceled || result.assets.length === 0) return;
+
+    const newPhotos: PickedMedia[] = result.assets.slice(0, remaining).map((asset, index) => ({
+      uri: asset.uri,
+      fileName: asset.fileName || `foto-${Date.now()}-${index}.jpg`,
+      mimeType: asset.mimeType || 'image/jpeg',
+    }));
+
+    setPhotos((prev) => [...prev, ...newPhotos].slice(0, MAX_PHOTOS));
+  }
+
+  function removePhoto(index: number) {
+    setPhotos((prev) => prev.filter((_, i) => i !== index));
+  }
+
+  async function pickVideo() {
+    if (video) return;
+
+    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (status !== 'granted') {
+      showAlert('Permiso requerido', 'Necesitamos acceso a tus videos para adjuntarlos a la solicitud.');
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['videos'],
+      quality: 0.8,
+    });
+
+    if (result.canceled || result.assets.length === 0) return;
+
+    const asset = result.assets[0];
+    setVideo({
+      uri: asset.uri,
+      fileName: asset.fileName || `video-${Date.now()}.mp4`,
+      mimeType: asset.mimeType || 'video/mp4',
+    });
+  }
+
+  function removeVideo() {
+    setVideo(null);
+  }
+
   function validate(): boolean {
     const newErrors: FormErrors = {};
 
@@ -104,10 +232,44 @@ export default function NewDiagnostic() {
       newErrors.description = 'La descripcion es obligatoria';
     } else if (trimmed.length < 10) {
       newErrors.description = 'La descripcion debe tener al menos 10 caracteres';
+    } else if (trimmed.length > DESCRIPTION_MAX_LENGTH) {
+      newErrors.description = `La descripcion no puede exceder ${DESCRIPTION_MAX_LENGTH} caracteres`;
+    }
+
+    if (selectedCategories.length === 0) {
+      newErrors.serviceCategories = 'Selecciona al menos un servicio';
+    } else if (selectedCategories.length > MAX_CATEGORIES) {
+      newErrors.serviceCategories = `No puedes seleccionar mas de ${MAX_CATEGORIES} categorias`;
+    }
+
+    if (availabilityText.trim().length > AVAILABILITY_MAX_LENGTH) {
+      newErrors.availabilityText = `La disponibilidad no puede exceder ${AVAILABILITY_MAX_LENGTH} caracteres`;
     }
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
+  }
+
+  async function uploadAsset(asset: PickedMedia): Promise<string> {
+    const formData = new FormData();
+
+    if (Platform.OS === 'web') {
+      // En web (react-native-web) FormData.append requiere un Blob/File real;
+      // el objeto {uri, name, type} solo es valido en el polyfill de fetch de RN
+      // para iOS/Android.
+      const fetched = await fetch(asset.uri);
+      const blob = await fetched.blob();
+      formData.append('file', blob, asset.fileName);
+    } else {
+      formData.append('file', {
+        uri: asset.uri,
+        name: asset.fileName,
+        type: asset.mimeType,
+      } as unknown as Blob);
+    }
+
+    const uploaded = await api.upload<{ url: string; key: string }>('/uploads?folder=diagnostics', formData);
+    return uploaded.url;
   }
 
   async function handleSubmit() {
@@ -117,19 +279,38 @@ export default function NewDiagnostic() {
     setServerError(null);
 
     try {
+      const photoUrls: string[] = [];
+      for (let i = 0; i < photos.length; i++) {
+        setUploadProgress(`Subiendo foto ${i + 1}/${photos.length}...`);
+        photoUrls.push(await uploadAsset(photos[i]));
+      }
+
+      let videoUrl: string | undefined;
+      if (video) {
+        setUploadProgress('Subiendo video...');
+        videoUrl = await uploadAsset(video);
+      }
+
+      setUploadProgress(null);
+
       const created = await api.post<DiagnosticRequest>('/diagnostics', {
         vehicleId: selectedVehicleId,
         description: description.trim(),
+        serviceCategories: selectedCategories,
+        ...(availabilityText.trim() && { availabilityText: availabilityText.trim() }),
+        ...(photoUrls.length > 0 && { photoUrls }),
+        ...(videoUrl && { videoUrl }),
       });
 
       showAlert(
         'Solicitud creada',
-        'Tu solicitud de diagnostico ha sido enviada. Un taller la atendera pronto.',
+        'Tu solicitud de diagnostico ha sido enviada. Los talleres interesados te enviaran una propuesta.',
         () => router.replace(`/diagnostics/${created.id}`),
       );
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Error al crear la solicitud';
       setServerError(message);
+      setUploadProgress(null);
       setIsSubmitting(false);
     }
   }
@@ -210,6 +391,48 @@ export default function NewDiagnostic() {
             {errors.vehicleId && <Text style={styles.errorText}>{errors.vehicleId}</Text>}
           </View>
 
+          {/* Service categories */}
+          <View style={styles.fieldGroup}>
+            <Text style={styles.label}>
+              Servicios que necesitas <Text style={styles.required}>*</Text>
+            </Text>
+
+            {CATEGORY_GROUPS.map((group) => (
+              <View key={group.title} style={styles.categoryGroup}>
+                <Text style={styles.categoryGroupTitle}>{group.title}</Text>
+                {group.subtitle && (
+                  <Text style={styles.categoryGroupSubtitle}>{group.subtitle}</Text>
+                )}
+                <View style={styles.categoryChipsRow}>
+                  {group.categories.map((category) => {
+                    const isSelected = selectedCategories.includes(category);
+                    return (
+                      <TouchableOpacity
+                        key={category}
+                        style={[styles.categoryChip, isSelected && styles.categoryChipSelected]}
+                        onPress={() => toggleCategory(category)}
+                        activeOpacity={0.7}
+                      >
+                        <Text
+                          style={[
+                            styles.categoryChipText,
+                            isSelected && styles.categoryChipTextSelected,
+                          ]}
+                        >
+                          {SERVICE_CATEGORY_LABELS[category] || category}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </View>
+            ))}
+            <Text style={styles.charCount}>
+              {selectedCategories.length}/{MAX_CATEGORIES} seleccionados
+            </Text>
+            {errors.serviceCategories && <Text style={styles.errorText}>{errors.serviceCategories}</Text>}
+          </View>
+
           {/* Description */}
           <View style={styles.fieldGroup}>
             <Text style={styles.label}>
@@ -231,13 +454,85 @@ export default function NewDiagnostic() {
               multiline
               numberOfLines={5}
               textAlignVertical="top"
-              maxLength={2000}
+              maxLength={DESCRIPTION_MAX_LENGTH}
             />
             <Text style={styles.charCount}>
-              {description.trim().length}/2000
+              {description.trim().length}/{DESCRIPTION_MAX_LENGTH}
             </Text>
             {errors.description && <Text style={styles.errorText}>{errors.description}</Text>}
           </View>
+
+          {/* Availability */}
+          <View style={styles.fieldGroup}>
+            <Text style={styles.label}>Disponibilidad</Text>
+            <TextInput
+              style={[styles.input, errors.availabilityText && styles.inputError]}
+              value={availabilityText}
+              onChangeText={(text) => {
+                setAvailabilityText(text);
+                if (errors.availabilityText) setErrors((prev) => ({ ...prev, availabilityText: undefined }));
+              }}
+              placeholder="Ej: Lunes a viernes de 8am a 5pm"
+              placeholderTextColor={colors.textMuted}
+              maxLength={AVAILABILITY_MAX_LENGTH}
+            />
+            <Text style={styles.charCount}>
+              {availabilityText.trim().length}/{AVAILABILITY_MAX_LENGTH}
+            </Text>
+            {errors.availabilityText && <Text style={styles.errorText}>{errors.availabilityText}</Text>}
+          </View>
+
+          {/* Photos */}
+          <View style={styles.fieldGroup}>
+            <Text style={styles.label}>Fotos (opcional, maximo {MAX_PHOTOS})</Text>
+            <View style={styles.mediaRow}>
+              {photos.map((photo, index) => (
+                <View key={photo.uri} style={styles.mediaThumbWrapper}>
+                  <Image source={{ uri: photo.uri }} style={styles.mediaThumb} />
+                  <TouchableOpacity
+                    style={styles.mediaRemoveButton}
+                    onPress={() => removePhoto(index)}
+                  >
+                    <Ionicons name="close" size={14} color={colors.white} />
+                  </TouchableOpacity>
+                </View>
+              ))}
+              {photos.length < MAX_PHOTOS && (
+                <TouchableOpacity style={styles.mediaAddButton} onPress={pickPhotos}>
+                  <Ionicons name="camera-outline" size={22} color={colors.navy} />
+                  <Text style={styles.mediaAddButtonText}>Agregar</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          </View>
+
+          {/* Video */}
+          <View style={styles.fieldGroup}>
+            <Text style={styles.label}>Video (opcional, maximo 1)</Text>
+            {video ? (
+              <View style={styles.videoRow}>
+                <View style={styles.videoInfo}>
+                  <Ionicons name="videocam-outline" size={18} color={colors.navy} />
+                  <Text style={styles.videoFileName} numberOfLines={1}>{video.fileName}</Text>
+                </View>
+                <TouchableOpacity style={styles.mediaRemoveButtonInline} onPress={removeVideo}>
+                  <Ionicons name="close" size={16} color="#DC2626" />
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <TouchableOpacity style={styles.mediaAddButtonWide} onPress={pickVideo}>
+                <Ionicons name="videocam-outline" size={20} color={colors.navy} />
+                <Text style={styles.mediaAddButtonText}>Agregar video</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+
+          {uploadProgress && (
+            <View style={styles.uploadProgressContainer}>
+              <ActivityIndicator size="small" color={colors.navy} />
+              <Text style={styles.uploadProgressText}>{uploadProgress}</Text>
+            </View>
+          )}
 
           {/* Submit */}
           <TouchableOpacity
@@ -417,6 +712,152 @@ const styles = StyleSheet.create({
     color: colors.white,
     fontFamily: typography.bold,
     fontSize: 14,
+  },
+
+  // Service categories
+  categoryGroup: { marginBottom: spacing.md },
+  categoryGroupTitle: {
+    fontFamily: typography.medium,
+    fontSize: 13,
+    color: colors.textSecondary,
+    marginBottom: 2,
+  },
+  categoryGroupSubtitle: {
+    fontFamily: typography.regular,
+    fontSize: 12,
+    color: colors.textMuted,
+    marginBottom: 6,
+    fontStyle: 'italic',
+  },
+  categoryChipsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 6,
+  },
+  categoryChip: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radii.pill,
+    paddingHorizontal: 12,
+    height: 36,
+    justifyContent: 'center',
+    backgroundColor: colors.white,
+  },
+  categoryChipSelected: {
+    borderColor: colors.navy,
+    backgroundColor: colors.navy,
+  },
+  categoryChipText: {
+    fontFamily: typography.medium,
+    fontSize: 13,
+    color: colors.textLabel,
+  },
+  categoryChipTextSelected: {
+    color: colors.white,
+  },
+
+  // Media (photos)
+  mediaRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  mediaThumbWrapper: {
+    width: 72,
+    height: 72,
+    borderRadius: radii.input,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  mediaThumb: {
+    width: 72,
+    height: 72,
+    borderRadius: radii.input,
+  },
+  mediaRemoveButton: {
+    position: 'absolute',
+    top: 4,
+    right: 4,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  mediaAddButton: {
+    width: 72,
+    height: 72,
+    borderRadius: radii.input,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderStyle: 'dashed',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surfaceMuted,
+  },
+  mediaAddButtonWide: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    height: sizes.inputHeight,
+    borderRadius: radii.input,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderStyle: 'dashed',
+    backgroundColor: colors.surfaceMuted,
+  },
+  mediaAddButtonText: {
+    fontFamily: typography.medium,
+    fontSize: 11,
+    color: colors.navy,
+    marginTop: 2,
+  },
+
+  // Video
+  videoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radii.input,
+    paddingHorizontal: 14,
+    height: sizes.inputHeight,
+  },
+  videoInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flex: 1,
+  },
+  videoFileName: {
+    fontFamily: typography.regular,
+    fontSize: 13,
+    color: colors.textLabel,
+    flex: 1,
+  },
+  mediaRemoveButtonInline: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  // Upload progress
+  uploadProgressContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: spacing.md,
+  },
+  uploadProgressText: {
+    fontFamily: typography.regular,
+    fontSize: 13,
+    color: colors.textSecondary,
   },
 
   // Submit

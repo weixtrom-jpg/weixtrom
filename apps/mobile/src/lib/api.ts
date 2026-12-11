@@ -84,4 +84,48 @@ export const api = {
   delete<T>(endpoint: string) {
     return this.request<T>(endpoint, { method: 'DELETE' });
   },
+
+  // Subida de archivos (multipart/form-data). No se puede reusar `request`
+  // porque este fija 'Content-Type: application/json' y serializa el body
+  // con JSON.stringify; aqui el body ya es un FormData y el boundary del
+  // Content-Type lo debe generar `fetch` automaticamente.
+  async upload<T>(endpoint: string, formData: FormData, retry = true): Promise<T> {
+    const token = await storage.getAccessToken();
+
+    const headers: Record<string, string> = {};
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+
+    const response = await fetch(`${API_BASE}${endpoint}`, {
+      method: 'POST',
+      headers,
+      body: formData,
+    });
+
+    if (response.status === 401 && retry) {
+      if (!isRefreshing) {
+        isRefreshing = true;
+        refreshPromise = tryRefreshToken();
+      }
+
+      const newToken = await refreshPromise;
+      isRefreshing = false;
+      refreshPromise = null;
+
+      if (newToken) {
+        return this.upload<T>(endpoint, formData, false);
+      }
+
+      await storage.clearTokens();
+      throw new Error('SESSION_EXPIRED');
+    }
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ message: 'Error al subir el archivo' }));
+      throw new Error(error.message || `Error ${response.status}`);
+    }
+
+    return response.json();
+  },
 };
