@@ -16,4 +16,14 @@ export class RespondSupplierQuoteDto {
   @IsOptional()
   @IsString()
   productId?: string;
+
+  @ApiProperty({ description: 'URL del archivo ya subido (cotización en PDF/Excel)', required: false })
+  @IsOptional()
+  @IsString()
+  fileUrl?: string;
+
+  @ApiProperty({ description: 'Nombre original del archivo adjunto', required: false })
+  @IsOptional()
+  @IsString()
+  fileName?: string;
 }

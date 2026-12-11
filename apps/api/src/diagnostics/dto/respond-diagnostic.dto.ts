@@ -1,7 +1,14 @@
-import { IsString, IsOptional, IsDateString, MaxLength } from 'class-validator';
+import { IsString, IsOptional, IsDateString, IsDecimal, MaxLength } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class RespondDiagnosticDto {
+  @ApiProperty({
+    description: 'Precio estimado que propone el taller',
+    example: '150000.00',
+  })
+  @IsDecimal({ decimal_digits: '0,2' }, { message: 'El precio estimado debe tener máximo 2 decimales' })
+  estimatedPrice: string;
+
   @ApiProperty({
     example: '2026-11-20T10:00:00.000Z',
     description: 'Fecha propuesta por el taller (ISO 8601)',

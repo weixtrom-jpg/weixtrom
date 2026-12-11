@@ -275,6 +275,8 @@ export class SupplierQuotesService {
           price: dto.price,
           deliveryDays: dto.deliveryDays,
           productId: dto.productId,
+          fileUrl: dto.fileUrl,
+          fileName: dto.fileName,
         },
         include: {
           supplier: { select: { id: true, name: true } },
@@ -312,6 +314,8 @@ export class SupplierQuotesService {
         price: dto.price,
         deliveryDays: dto.deliveryDays,
         productId: dto.productId,
+        fileUrl: dto.fileUrl,
+        fileName: dto.fileName,
       },
     });
 

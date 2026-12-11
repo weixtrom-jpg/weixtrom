@@ -5,6 +5,7 @@ type SystemStatus =
   | 'CREATED'
   | 'ASSIGNED'
   | 'IN_PROGRESS'
+  | 'PARTS_RECEIVED'
   | 'COMPLETED'
   | 'CANCELLED'
   | 'PAUSED'
@@ -99,6 +100,12 @@ const statusMap: Record<SystemStatus, StatusConfig> = {
     bg: 'bg-[#FFEFE8]',
     text: 'text-[#B93E12]',
     icon: clockIcon,
+  },
+  PARTS_RECEIVED: {
+    label: 'Repuestos recibidos',
+    bg: 'bg-[#E8EDF6]',
+    text: 'text-[#1F3864]',
+    icon: checkIcon,
   },
   COMPLETED: {
     label: 'Completada',

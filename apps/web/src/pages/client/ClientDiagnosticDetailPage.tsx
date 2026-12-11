@@ -15,8 +15,11 @@ const clientNav = [
 interface WorkshopResponse {
   id: string;
   proposedDate: string;
-  timeSlot?: string;
+  proposedTime?: string;
   comment?: string;
+  estimatedPrice?: string;
+  declined?: boolean;
+  declineReason?: string;
   workshop: {
     name: string;
     city?: string;
@@ -24,18 +27,43 @@ interface WorkshopResponse {
   };
 }
 
+interface DiagnosticPhoto {
+  id: string;
+  url: string;
+  type: 'PHOTO' | 'VIDEO';
+}
+
 interface DiagnosticDetail {
   id: string;
   description: string;
   status: 'PENDING' | 'TAKEN' | 'DIAGNOSED' | 'EXPIRED';
+  serviceCategories?: string[];
   serviceCategory?: string;
   availabilityText?: string;
   preferredDate?: string;
   clientArrived?: boolean;
   vehicle: { brand: string; model: string; year: number; plate: string };
   createdAt: string;
+  photos?: DiagnosticPhoto[];
   workshopResponses?: WorkshopResponse[];
-  diagnosis?: { findings: string; recommendation: string; parts?: { name: string; quantity: number }[] };
+  diagnosis?: {
+    findings: string;
+    recommendation: string;
+    parts?: { name: string; quantity: number }[];
+    estimatedHours?: number;
+    services?: { name: string }[];
+  };
+}
+
+function categoriesOf(detail: DiagnosticDetail): string[] {
+  if (detail.serviceCategories && detail.serviceCategories.length > 0) return detail.serviceCategories;
+  return detail.serviceCategory ? [detail.serviceCategory] : [];
+}
+
+function formatCurrency(value: string | number) {
+  const n = typeof value === 'string' ? Number(value) : value;
+  if (Number.isNaN(n)) return String(value);
+  return new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', minimumFractionDigits: 0 }).format(n);
 }
 
 const SERVICE_CATEGORY_LABELS: Record<string, string> = {
@@ -166,12 +194,16 @@ export function ClientDiagnosticDetailPage() {
                   <p className="text-xs text-text-secondary mb-1">Descripcion del problema</p>
                   <p className="text-sm text-text-primary">{detail.description}</p>
                 </div>
-                {detail.serviceCategory && (
-                  <div>
-                    <p className="text-xs text-text-secondary mb-1">Categoria</p>
-                    <p className="text-sm text-text-primary">
-                      {SERVICE_CATEGORY_LABELS[detail.serviceCategory] || detail.serviceCategory}
-                    </p>
+                {categoriesOf(detail).length > 0 && (
+                  <div className="sm:col-span-2">
+                    <p className="text-xs text-text-secondary mb-1">Categorias</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {categoriesOf(detail).map((cat) => (
+                        <span key={cat} className="inline-flex items-center h-6 px-2.5 rounded-full text-xs font-medium bg-brand-orange/10 text-brand-orange">
+                          {SERVICE_CATEGORY_LABELS[cat] || cat}
+                        </span>
+                      ))}
+                    </div>
                   </div>
                 )}
                 {detail.preferredDate && (
@@ -193,18 +225,36 @@ export function ClientDiagnosticDetailPage() {
               </div>
             </Card>
 
+            {/* Photos / video adjuntos a la solicitud */}
+            {detail.photos && detail.photos.length > 0 && (
+              <Card>
+                <h2 className="font-semibold text-text-primary mb-3">Fotos y video</h2>
+                <div className="flex flex-wrap gap-2">
+                  {detail.photos.map((p) =>
+                    p.type === 'VIDEO' ? (
+                      <video key={p.id} src={p.url} controls className="w-48 h-32 rounded-btn bg-black object-cover" />
+                    ) : (
+                      <a key={p.id} href={p.url} target="_blank" rel="noreferrer">
+                        <img src={p.url} alt="Adjunto de la solicitud" className="w-24 h-24 rounded-btn object-cover border border-surface-border" />
+                      </a>
+                    ),
+                  )}
+                </div>
+              </Card>
+            )}
+
             {actionError && (
               <Card>
                 <div className="text-center py-3 text-red-600 text-sm">{actionError}</div>
               </Card>
             )}
 
-            {/* Workshop responses for PENDING diagnostics */}
-            {detail.status === 'PENDING' && detail.workshopResponses && detail.workshopResponses.length > 0 && (
+            {/* Workshop responses for PENDING diagnostics (se excluyen los rechazos: no son elegibles) */}
+            {detail.status === 'PENDING' && detail.workshopResponses && detail.workshopResponses.filter((r) => !r.declined).length > 0 && (
               <Card>
                 <h2 className="font-semibold text-text-primary mb-4">Propuestas de talleres</h2>
                 <AnimatedList className="space-y-3">
-                  {detail.workshopResponses.map((response) => (
+                  {detail.workshopResponses.filter((r) => !r.declined).map((response) => (
                     <AnimatedListItem key={response.id}>
                       <div className="border border-surface-border rounded-card p-4 hover:border-brand-orange/30 transition-colors">
                         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
@@ -227,14 +277,20 @@ export function ClientDiagnosticDetailPage() {
                                 </span>
                               </div>
                             )}
+                            {response.estimatedPrice != null && (
+                              <div>
+                                <p className="text-xs text-text-secondary">Precio estimado</p>
+                                <p className="text-sm font-semibold text-brand-orange">{formatCurrency(response.estimatedPrice)}</p>
+                              </div>
+                            )}
                             <div>
                               <p className="text-xs text-text-secondary">Fecha propuesta</p>
                               <p className="text-sm text-text-primary">{formatProposedDate(response.proposedDate)}</p>
                             </div>
-                            {response.timeSlot && (
+                            {response.proposedTime && (
                               <div>
                                 <p className="text-xs text-text-secondary">Franja horaria</p>
-                                <p className="text-sm text-text-primary">{response.timeSlot}</p>
+                                <p className="text-sm text-text-primary">{response.proposedTime}</p>
                               </div>
                             )}
                             {response.comment && (
@@ -260,7 +316,7 @@ export function ClientDiagnosticDetailPage() {
               </Card>
             )}
 
-            {detail.status === 'PENDING' && (!detail.workshopResponses || detail.workshopResponses.length === 0) && (
+            {detail.status === 'PENDING' && (!detail.workshopResponses || detail.workshopResponses.filter((r) => !r.declined).length === 0) && (
               <Card>
                 <EmptyState
                   icon="inbox"
@@ -312,6 +368,20 @@ export function ClientDiagnosticDetailPage() {
                     <p className="text-xs text-text-secondary mb-1">Recomendacion</p>
                     <p className="text-sm text-text-primary whitespace-pre-wrap">{detail.diagnosis.recommendation}</p>
                   </div>
+                  {detail.diagnosis.estimatedHours != null && (
+                    <div>
+                      <p className="text-xs text-text-secondary mb-1">Horas estimadas</p>
+                      <p className="text-sm text-text-primary">{detail.diagnosis.estimatedHours}</p>
+                    </div>
+                  )}
+                  {detail.diagnosis.services && detail.diagnosis.services.length > 0 && (
+                    <div>
+                      <p className="text-xs text-text-secondary mb-2">Servicios</p>
+                      <ul className="list-disc list-inside text-sm text-text-primary space-y-0.5">
+                        {detail.diagnosis.services.map((s, i) => <li key={i}>{s.name}</li>)}
+                      </ul>
+                    </div>
+                  )}
                   {detail.diagnosis.parts && detail.diagnosis.parts.length > 0 && (
                     <div>
                       <p className="text-xs text-text-secondary mb-2">Repuestos necesarios</p>

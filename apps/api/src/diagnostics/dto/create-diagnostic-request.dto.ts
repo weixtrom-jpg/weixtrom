@@ -1,4 +1,14 @@
-import { IsString, IsNotEmpty, IsOptional, IsEnum, IsDateString, MaxLength } from 'class-validator';
+import {
+  IsString,
+  IsNotEmpty,
+  IsOptional,
+  IsEnum,
+  IsDateString,
+  MaxLength,
+  IsArray,
+  ArrayMinSize,
+  ArrayMaxSize,
+} from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { ServiceCategory } from '@prisma/client';
@@ -22,18 +32,20 @@ export class CreateDiagnosticRequestDto {
   @Transform(stripHtml)
   @IsString({ message: 'La descripción debe ser texto' })
   @IsNotEmpty({ message: 'La descripción es obligatoria' })
-  @MaxLength(2000, { message: 'La descripción no puede exceder 2000 caracteres' })
+  @MaxLength(200, { message: 'La descripción no puede exceder 200 caracteres' })
   description: string;
 
   @ApiProperty({
-    required: false,
     enum: ServiceCategory,
-    example: 'BRAKES',
-    description: 'Categoría del servicio solicitado',
+    isArray: true,
+    example: ['BRAKES', 'SUSPENSION'],
+    description: 'Categorías del servicio solicitado (al menos una, máximo 8)',
   })
-  @IsOptional()
-  @IsEnum(ServiceCategory, { message: 'Categoría de servicio inválida' })
-  serviceCategory?: ServiceCategory;
+  @IsArray({ message: 'Las categorías de servicio deben ser un arreglo' })
+  @ArrayMinSize(1, { message: 'Selecciona al menos un servicio' })
+  @ArrayMaxSize(8, { message: 'No puedes seleccionar más de 8 categorías de servicio' })
+  @IsEnum(ServiceCategory, { each: true, message: 'Categoría de servicio inválida' })
+  serviceCategories: ServiceCategory[];
 
   @ApiProperty({
     required: false,
@@ -42,7 +54,7 @@ export class CreateDiagnosticRequestDto {
   })
   @IsOptional()
   @IsString({ message: 'La disponibilidad debe ser texto' })
-  @MaxLength(500, { message: 'La disponibilidad no puede exceder 500 caracteres' })
+  @MaxLength(200, { message: 'La disponibilidad no puede exceder 200 caracteres' })
   availabilityText?: string;
 
   @ApiProperty({
@@ -53,4 +65,25 @@ export class CreateDiagnosticRequestDto {
   @IsOptional()
   @IsDateString({}, { message: 'La fecha preferida debe ser una fecha ISO válida' })
   preferredDate?: string;
+
+  @ApiProperty({
+    required: false,
+    type: [String],
+    example: ['/uploads/diagnostics/abc.jpg'],
+    description: 'URLs de fotos ya subidas (máximo 5)',
+  })
+  @IsOptional()
+  @IsArray({ message: 'Las fotos deben ser un arreglo' })
+  @ArrayMaxSize(5, { message: 'No puedes adjuntar más de 5 fotos' })
+  @IsString({ each: true, message: 'Cada foto debe ser una URL en texto' })
+  photoUrls?: string[];
+
+  @ApiProperty({
+    required: false,
+    example: '/uploads/diagnostics/abc.mp4',
+    description: 'URL del video ya subido (máximo 1)',
+  })
+  @IsOptional()
+  @IsString({ message: 'El video debe ser una URL en texto' })
+  videoUrl?: string;
 }

@@ -146,6 +146,48 @@ class ApiClient {
     return this.request<T>(endpoint, { method: 'POST', body: JSON.stringify(body) });
   }
 
+  async upload<T>(endpoint: string, file: File, folder?: string, retry = true): Promise<T> {
+    const url = folder ? `${endpoint}?folder=${encodeURIComponent(folder)}` : endpoint;
+    const token = this.getToken();
+    const headers: Record<string, string> = {};
+    if (token) headers.Authorization = `Bearer ${token}`;
+
+    const formData = new FormData();
+    formData.append('file', file);
+
+    const response = await fetch(`${this.baseUrl}${url}`, {
+      method: 'POST',
+      headers,
+      body: formData,
+    });
+
+    if (response.status === 401 && retry) {
+      if (!isRefreshing) {
+        isRefreshing = true;
+        refreshPromise = tryRefreshToken();
+      }
+      const newToken = await refreshPromise;
+      isRefreshing = false;
+      refreshPromise = null;
+
+      if (newToken) {
+        return this.upload<T>(endpoint, file, folder, false);
+      }
+
+      localStorage.removeItem('accessToken');
+      localStorage.removeItem('refreshToken');
+      window.location.href = '/login';
+      throw new Error('Sesion expirada');
+    }
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ message: 'Error del servidor' }));
+      throw new Error(error.message || `Error ${response.status}`);
+    }
+
+    return response.json();
+  }
+
   patch<T>(endpoint: string, body?: unknown) {
     return this.request<T>(endpoint, { method: 'PATCH', body: JSON.stringify(body) });
   }

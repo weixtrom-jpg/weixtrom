@@ -1,14 +1,20 @@
 import { NestFactory } from '@nestjs/core';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { ValidationPipe } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import helmet from 'helmet';
+import * as path from 'path';
 import { AppModule } from './app.module';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
   // S1: Helmet — cabeceras de seguridad HTTP
   app.use(helmet());
+
+  // Sirve los archivos del fallback local de UploadsService (sin S3 configurado)
+  // en la misma ruta relativa que uploadLocal() ya devuelve ("/uploads/...").
+  app.useStaticAssets(path.resolve(process.cwd(), 'uploads'), { prefix: '/uploads' });
 
   const corsOrigins = process.env.CORS_ORIGINS?.split(',') || ['http://localhost:5173'];
   app.enableCors({ origin: corsOrigins, credentials: true });

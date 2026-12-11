@@ -17,7 +17,7 @@ const technicianNav = [
 
 type StepType = 'PARTS_DISPATCHED' | 'INTERVENTION_STARTED' | 'PARTS_RECEIVED' | 'REPAIR_COMPLETED';
 type StepStatus = 'PENDING' | 'IN_PROGRESS' | 'DONE';
-type WorkOrderStatus = 'CREATED' | 'ASSIGNED' | 'IN_PROGRESS' | 'PAUSED' | 'COMPLETED' | 'CANCELLED';
+type WorkOrderStatus = 'CREATED' | 'ASSIGNED' | 'IN_PROGRESS' | 'PARTS_RECEIVED' | 'PAUSED' | 'COMPLETED' | 'CANCELLED';
 
 interface InterventionStep {
   id: string;
@@ -188,8 +188,8 @@ export function TechnicianOrderDetailPage() {
               </Card>
             )}
 
-            {/* Status actions */}
-            {(['ASSIGNED', 'IN_PROGRESS', 'PAUSED'] as WorkOrderStatus[]).includes(order.status) && (
+            {/* Status actions: transiciones secuenciales IN_PROGRESS -> PARTS_RECEIVED -> COMPLETED */}
+            {(['ASSIGNED', 'IN_PROGRESS', 'PARTS_RECEIVED', 'PAUSED'] as WorkOrderStatus[]).includes(order.status) && (
               <Card>
                 <h2 className="font-semibold text-text-primary mb-4">Acciones</h2>
                 <div className="flex flex-wrap gap-3">
@@ -198,7 +198,7 @@ export function TechnicianOrderDetailPage() {
                       onClick={() => handleStatusChange('IN_PROGRESS')}
                       loading={actionLoading}
                     >
-                      Iniciar trabajo
+                      Iniciar intervencion
                     </Button>
                   )}
                   {order.status === 'IN_PROGRESS' && (
@@ -210,14 +210,29 @@ export function TechnicianOrderDetailPage() {
                       >
                         Pausar
                       </Button>
-                      {order.interventionSteps.length > 0 && order.interventionSteps.every((s) => s.status === 'DONE') && (
-                        <Button
-                          onClick={() => handleStatusChange('COMPLETED')}
-                          loading={actionLoading}
-                        >
-                          Completar orden
-                        </Button>
-                      )}
+                      <Button
+                        onClick={() => handleStatusChange('PARTS_RECEIVED')}
+                        loading={actionLoading}
+                      >
+                        Repuestos recibidos
+                      </Button>
+                    </>
+                  )}
+                  {order.status === 'PARTS_RECEIVED' && (
+                    <>
+                      <Button
+                        variant="outline"
+                        onClick={() => setShowPauseModal(true)}
+                        disabled={actionLoading}
+                      >
+                        Pausar
+                      </Button>
+                      <Button
+                        onClick={() => handleStatusChange('COMPLETED')}
+                        loading={actionLoading}
+                      >
+                        Finalizar
+                      </Button>
                     </>
                   )}
                   {order.status === 'PAUSED' && (

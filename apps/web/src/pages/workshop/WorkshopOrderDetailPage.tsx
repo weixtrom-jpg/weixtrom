@@ -11,7 +11,7 @@ import {
 import { api } from '@/lib/api';
 import { workshopNav } from '@/constants/workshop-nav';
 
-type WorkOrderStatus = 'CREATED' | 'ASSIGNED' | 'IN_PROGRESS' | 'PAUSED' | 'COMPLETED' | 'CANCELLED';
+type WorkOrderStatus = 'CREATED' | 'ASSIGNED' | 'IN_PROGRESS' | 'PARTS_RECEIVED' | 'PAUSED' | 'COMPLETED' | 'CANCELLED';
 type StepType = 'PARTS_DISPATCHED' | 'INTERVENTION_STARTED' | 'PARTS_RECEIVED' | 'REPAIR_COMPLETED';
 type StepStatus = 'PENDING' | 'IN_PROGRESS' | 'DONE';
 
@@ -43,7 +43,10 @@ const STEP_LABELS: Record<StepType, string> = {
   REPAIR_COMPLETED: 'Reparacion completada',
 };
 
-const ALL_STEP_TYPES: StepType[] = ['PARTS_DISPATCHED', 'INTERVENTION_STARTED', 'PARTS_RECEIVED', 'REPAIR_COMPLETED'];
+// INTERVENTION_STARTED, PARTS_RECEIVED y REPAIR_COMPLETED ya no se crean a mano:
+// el backend los genera automaticamente al cambiar el estado via PATCH /:id/status.
+// Solo PARTS_DISPATCHED sigue siendo un paso libre.
+const MANUAL_STEP_TYPES: StepType[] = ['PARTS_DISPATCHED'];
 
 const inputClasses = 'w-full h-11 px-3 rounded-btn border border-surface-border text-text-primary text-sm placeholder:text-text-secondary/50 focus:border-brand-navy focus:ring-[3px] focus:ring-brand-navy/[0.12] focus:outline-none transition-all duration-200';
 
@@ -149,7 +152,10 @@ export function WorkshopOrderDetailPage() {
   })) ?? [];
 
   const existingStepTypes = new Set(order?.interventionSteps.map((s) => s.type) ?? []);
-  const missingStepTypes = ALL_STEP_TYPES.filter((t) => !existingStepTypes.has(t));
+  const canCreateManualStep = order?.status === 'IN_PROGRESS' || order?.status === 'PARTS_RECEIVED';
+  const missingStepTypes = canCreateManualStep
+    ? MANUAL_STEP_TYPES.filter((t) => !existingStepTypes.has(t))
+    : [];
 
   return (
     <DashboardLayout roleName="Admin. Taller" navItems={workshopNav}>
@@ -255,8 +261,8 @@ export function WorkshopOrderDetailPage() {
             </Card>
           )}
 
-          {/* Status actions */}
-          {(['ASSIGNED', 'IN_PROGRESS', 'PAUSED'] as WorkOrderStatus[]).includes(order.status) && (
+          {/* Status actions: transiciones secuenciales IN_PROGRESS -> PARTS_RECEIVED -> COMPLETED */}
+          {(['ASSIGNED', 'IN_PROGRESS', 'PARTS_RECEIVED', 'PAUSED'] as WorkOrderStatus[]).includes(order.status) && (
             <Card>
               <h2 className="text-base font-semibold text-text-primary mb-4">Acciones</h2>
               <div className="flex flex-wrap gap-3">
@@ -266,7 +272,7 @@ export function WorkshopOrderDetailPage() {
                     disabled={actionLoading}
                     className="h-[46px] px-6 bg-brand-orange text-white font-semibold text-sm rounded-btn shadow-[0_1px_2px_rgba(255,107,53,0.4)] hover:brightness-105 active:scale-[0.98] transition-all disabled:opacity-50"
                   >
-                    {actionLoading ? 'Procesando...' : 'Iniciar trabajo'}
+                    {actionLoading ? 'Procesando...' : 'Iniciar intervencion'}
                   </button>
                 )}
                 {order.status === 'IN_PROGRESS' && (
@@ -278,15 +284,31 @@ export function WorkshopOrderDetailPage() {
                     >
                       Pausar
                     </button>
-                    {order.interventionSteps.length > 0 && order.interventionSteps.every((s) => s.status === 'DONE') && (
-                      <button
-                        onClick={() => handleStatusChange('COMPLETED')}
-                        disabled={actionLoading}
-                        className="h-[46px] px-6 bg-brand-orange text-white font-semibold text-sm rounded-btn shadow-[0_1px_2px_rgba(255,107,53,0.4)] hover:brightness-105 active:scale-[0.98] transition-all disabled:opacity-50"
-                      >
-                        {actionLoading ? 'Procesando...' : 'Completar'}
-                      </button>
-                    )}
+                    <button
+                      onClick={() => handleStatusChange('PARTS_RECEIVED')}
+                      disabled={actionLoading}
+                      className="h-[46px] px-6 bg-brand-orange text-white font-semibold text-sm rounded-btn shadow-[0_1px_2px_rgba(255,107,53,0.4)] hover:brightness-105 active:scale-[0.98] transition-all disabled:opacity-50"
+                    >
+                      {actionLoading ? 'Procesando...' : 'Repuestos recibidos'}
+                    </button>
+                  </>
+                )}
+                {order.status === 'PARTS_RECEIVED' && (
+                  <>
+                    <button
+                      onClick={() => setShowPauseModal(true)}
+                      disabled={actionLoading}
+                      className="h-[46px] px-6 border border-surface-border bg-white text-text-primary font-semibold text-sm rounded-btn hover:bg-surface-muted transition-colors disabled:opacity-50"
+                    >
+                      Pausar
+                    </button>
+                    <button
+                      onClick={() => handleStatusChange('COMPLETED')}
+                      disabled={actionLoading}
+                      className="h-[46px] px-6 bg-brand-orange text-white font-semibold text-sm rounded-btn shadow-[0_1px_2px_rgba(255,107,53,0.4)] hover:brightness-105 active:scale-[0.98] transition-all disabled:opacity-50"
+                    >
+                      {actionLoading ? 'Procesando...' : 'Finalizar'}
+                    </button>
                   </>
                 )}
                 {order.status === 'PAUSED' && (

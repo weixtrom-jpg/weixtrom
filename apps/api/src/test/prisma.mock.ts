@@ -150,6 +150,7 @@ export function createMockPrismaService(): MockPrismaService {
     workOrderStatusChange: {
       create: jest.fn(),
       findMany: jest.fn(),
+      findFirst: jest.fn(),
     },
     interventionStep: {
       findUnique: jest.fn(),
@@ -157,6 +158,15 @@ export function createMockPrismaService(): MockPrismaService {
       findMany: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
+      upsert: jest.fn(),
+    },
+    workshopResponse: {
+      findUnique: jest.fn(),
+      findFirst: jest.fn(),
+      findMany: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+      count: jest.fn(),
     },
     interventionPhoto: {
       create: jest.fn(),
