@@ -11,6 +11,7 @@ interface DiagnosticRequest {
   status: 'PENDING' | 'TAKEN' | 'DIAGNOSED' | 'EXPIRED';
   vehicle: { brand: string; model: string; year: number; plate: string };
   createdAt: string;
+  workshopResponses?: { id: string }[];
 }
 
 interface PaginatedResponse {
@@ -71,6 +72,12 @@ export function WorkshopRequestsPage() {
     return new Date(iso).toLocaleDateString('es-CO', { day: '2-digit', month: 'short', year: 'numeric' });
   }
 
+  // Una solicitud PENDING en la que este taller ya respondio o rechazo ya no es
+  // "pendiente de actuar": desaparece de la bandeja aunque siga abierta para otros talleres.
+  const visibleRequests = requests.filter(
+    (req) => !(req.status === 'PENDING' && (req.workshopResponses?.length ?? 0) > 0),
+  );
+
   function getPageNumbers(current: number, total: number): (number | '...')[] {
     if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
     const pages: (number | '...')[] = [1];
@@ -117,7 +124,7 @@ export function WorkshopRequestsPage() {
             <div className="h-4 bg-surface-border rounded w-full" />
             <div className="h-4 bg-surface-border rounded w-2/3" />
           </div>
-        ) : requests.length === 0 ? (
+        ) : visibleRequests.length === 0 ? (
           <div className="text-center py-12 text-text-secondary text-sm">
             No hay solicitudes{statusFilter ? ` con este filtro` : ''}. Cuando un cliente solicite un diagnostico, aparecera aqui.
           </div>
@@ -136,7 +143,7 @@ export function WorkshopRequestsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {requests.map((req) => (
+                  {visibleRequests.map((req) => (
                     <tr
                       key={req.id}
                       className="border-b border-surface-border last:border-b-0 min-h-[46px] hover:bg-[#FAFBFC] transition-colors cursor-pointer"
@@ -165,7 +172,7 @@ export function WorkshopRequestsPage() {
 
             {/* Mobile cards */}
             <div className="md:hidden divide-y divide-surface-border">
-              {requests.map((req) => (
+              {visibleRequests.map((req) => (
                 <div
                   key={req.id}
                   className="p-4 space-y-2 cursor-pointer hover:bg-[#FAFBFC] transition-colors"

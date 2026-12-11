@@ -6,6 +6,7 @@ const adminNav = [
   { label: 'Usuarios', href: '/admin/users', icon: 'users' },
   { label: 'Talleres', href: '/admin/workshops', icon: 'building' },
   { label: 'Proveedores', href: '/admin/suppliers', icon: 'truck' },
+  { label: 'Solicitudes', href: '/admin/diagnostics', icon: 'clipboard' },
   { label: 'Reportes', href: '/admin/reports', icon: 'bar-chart' },
   { label: 'Auditoria', href: '/admin/audit', icon: 'shield' },
   { label: 'Configuracion', href: '/admin/settings', icon: 'settings' },

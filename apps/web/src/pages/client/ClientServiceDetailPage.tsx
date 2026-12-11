@@ -18,7 +18,7 @@ const clientNav = [
   { label: 'Mi perfil', href: '/client/profile', icon: 'user' },
 ];
 
-type WorkOrderStatus = 'CREATED' | 'ASSIGNED' | 'IN_PROGRESS' | 'PAUSED' | 'COMPLETED' | 'CANCELLED';
+type WorkOrderStatus = 'CREATED' | 'ASSIGNED' | 'IN_PROGRESS' | 'PARTS_RECEIVED' | 'PAUSED' | 'COMPLETED' | 'CANCELLED';
 type StepType = 'PARTS_DISPATCHED' | 'INTERVENTION_STARTED' | 'PARTS_RECEIVED' | 'REPAIR_COMPLETED';
 
 interface InterventionStep {

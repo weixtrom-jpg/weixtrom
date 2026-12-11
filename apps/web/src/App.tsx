@@ -40,6 +40,7 @@ import { SupplierQuotesPage } from '@/pages/supplier/SupplierQuotesPage';
 import { AdminDashboard } from '@/pages/admin/AdminDashboard';
 import { AdminUsersPage } from '@/pages/admin/AdminUsersPage';
 import { AdminAuditPage } from '@/pages/admin/AdminAuditPage';
+import { AdminDiagnosticsPage } from '@/pages/admin/AdminDiagnosticsPage';
 import { AdminPlaceholderPage } from '@/pages/admin/AdminPlaceholderPage';
 import { UnauthorizedPage } from '@/pages/UnauthorizedPage';
 import { NotificationsPage } from '@/pages/NotificationsPage';
@@ -195,6 +196,9 @@ function App() {
           } />
           <Route path="/admin/suppliers" element={
             <PrivateRoute allowedRoles={['SUPER_ADMIN']}><AdminPlaceholderPage title="Gestion de proveedores" description="Aqui podras administrar los proveedores registrados y sus catalogos." sprint="Sprint 8" /></PrivateRoute>
+          } />
+          <Route path="/admin/diagnostics" element={
+            <PrivateRoute allowedRoles={['SUPER_ADMIN']}><AdminDiagnosticsPage /></PrivateRoute>
           } />
           <Route path="/admin/reports" element={
             <PrivateRoute allowedRoles={['SUPER_ADMIN']}>
