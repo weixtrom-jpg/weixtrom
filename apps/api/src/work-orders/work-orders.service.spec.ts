@@ -30,16 +30,18 @@ describe('WorkOrdersService', () => {
 
   const mockWorkshop = { id: workshopId, adminId: workshopAdminId, name: 'Taller Test' };
 
+  const mockVehicle = { id: 'v-1', brand: 'Chevrolet', model: 'Onix', year: 2022, plate: 'ABC123' };
+  const mockClient = { id: clientId, firstName: 'Carlos', lastName: 'Demo', email: 'cliente@demo.com', phone: '3001234567' };
+
   const mockWorkOrder = {
     id: workOrderId,
     workshopId,
     status: WorkOrderStatus.CREATED,
     technicianId: null,
     quotation: {
-      diagnosticRequest: { clientId },
+      diagnosticRequest: { clientId, vehicle: mockVehicle, client: mockClient },
       items: [],
     },
-    diagnosticRequest: { vehicle: { id: 'v-1' } },
     technician: null,
     statusHistory: [],
     interventionSteps: [],
@@ -81,6 +83,16 @@ describe('WorkOrdersService', () => {
       expect(findCall.where.quotation).toEqual({
         diagnosticRequest: { clientId },
       });
+    });
+
+    it('aplana vehicle/client en cada item de la lista (orden.vehicle.brand no debe ser undefined)', async () => {
+      prisma.workOrder.findMany.mockResolvedValue([mockWorkOrder]);
+      prisma.workOrder.count.mockResolvedValue(1);
+
+      const result = await service.findAll(clientId, Role.CLIENT, query);
+
+      expect(result.data[0].vehicle).toEqual(mockVehicle);
+      expect(result.data[0].client).toEqual(mockClient);
     });
 
     it('WORKSHOP_ADMIN: filtra por workshopId del admin', async () => {
@@ -146,6 +158,24 @@ describe('WorkOrdersService', () => {
       expect(prisma.workOrder.findUnique).toHaveBeenCalledWith(
         expect.objectContaining({ where: { id: workOrderId } }),
       );
+    });
+
+    it('aplana vehicle/client desde quotation.diagnosticRequest (bug real: antes llegaba undefined)', async () => {
+      prisma.workOrder.findUnique.mockResolvedValue(mockWorkOrder);
+
+      const result = await service.findOne(workOrderId, 'sa-1', Role.SUPER_ADMIN);
+
+      expect(result.vehicle).toEqual(mockVehicle);
+      expect(result.client).toEqual(mockClient);
+    });
+
+    it('no rompe si la orden no tiene quotation/diagnosticRequest (vehicle/client quedan undefined, no lanza)', async () => {
+      prisma.workOrder.findUnique.mockResolvedValue({ ...mockWorkOrder, quotation: null });
+
+      const result = await service.findOne(workOrderId, 'sa-1', Role.SUPER_ADMIN);
+
+      expect(result.vehicle).toBeUndefined();
+      expect(result.client).toBeUndefined();
     });
 
     it('CLIENT sin acceso lanza ForbiddenException', async () => {

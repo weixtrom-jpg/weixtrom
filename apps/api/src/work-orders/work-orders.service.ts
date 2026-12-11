@@ -29,15 +29,37 @@ export class WorkOrdersService {
 
   // ─── Includes reutilizables ────────────
 
+  private static readonly CLIENT_SELECT = {
+    id: true,
+    firstName: true,
+    lastName: true,
+    email: true,
+    phone: true,
+  };
+
   private readonly listInclude = {
-    quotation: { include: { items: true, diagnosticRequest: { include: { vehicle: true } } } },
+    quotation: {
+      include: {
+        items: true,
+        diagnosticRequest: {
+          include: { vehicle: true, client: { select: WorkOrdersService.CLIENT_SELECT } },
+        },
+      },
+    },
     technician: { select: { id: true, firstName: true, lastName: true } },
     statusHistory: { orderBy: { createdAt: 'desc' as const } },
     interventionSteps: { orderBy: { createdAt: 'asc' as const } },
   };
 
   private readonly detailInclude = {
-    quotation: { include: { items: true, diagnosticRequest: { include: { vehicle: true } } } },
+    quotation: {
+      include: {
+        items: true,
+        diagnosticRequest: {
+          include: { vehicle: true, client: { select: WorkOrdersService.CLIENT_SELECT } },
+        },
+      },
+    },
     technician: { select: { id: true, firstName: true, lastName: true, email: true } },
     statusHistory: { orderBy: { createdAt: 'desc' as const } },
     interventionSteps: {
@@ -46,6 +68,20 @@ export class WorkOrdersService {
     },
     survey: true,
   };
+
+  // El front-end espera order.vehicle/order.client "aplanados" directamente en la
+  // orden, pero en el schema solo existen anidados via quotation.diagnosticRequest
+  // (una WorkOrder no tiene columna propia de vehicle/client). Sin este mapeo,
+  // order.vehicle llega siempre undefined y rompe el render con un acceso directo
+  // tipo order.vehicle.brand.
+  private mapOrder(wo: any): any {
+    const diagnosticRequest = wo?.quotation?.diagnosticRequest;
+    return {
+      ...wo,
+      vehicle: diagnosticRequest?.vehicle,
+      client: diagnosticRequest?.client,
+    };
+  }
 
   // ─── Helpers de acceso ────────────
 
@@ -189,14 +225,15 @@ export class WorkOrdersService {
       this.prisma.workOrder.count({ where }),
     ]);
 
-    return { data, total, page, limit };
+    return { data: data.map((wo) => this.mapOrder(wo)), total, page, limit };
   }
 
   // ─── findOne ────────────
 
   async findOne(id: string, userId: string, role: Role) {
     await this.assertAccessToWorkOrder(id, userId, role);
-    return this.getWorkOrderOrFail(id);
+    const wo = await this.getWorkOrderOrFail(id);
+    return this.mapOrder(wo);
   }
 
   // ─── assignTechnician ────────────
@@ -256,7 +293,7 @@ export class WorkOrdersService {
       entityId: workOrderId,
     });
 
-    return updated;
+    return this.mapOrder(updated);
   }
 
   // ─── updateStatus ────────────
@@ -460,7 +497,7 @@ export class WorkOrdersService {
       });
     }
 
-    return updated;
+    return this.mapOrder(updated);
   }
 
   // ─── createInterventionStep ────────────
