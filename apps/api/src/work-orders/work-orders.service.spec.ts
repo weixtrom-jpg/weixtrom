@@ -33,6 +33,8 @@ describe('WorkOrdersService', () => {
   const mockVehicle = { id: 'v-1', brand: 'Chevrolet', model: 'Onix', year: 2022, plate: 'ABC123' };
   const mockClient = { id: clientId, firstName: 'Carlos', lastName: 'Demo', email: 'cliente@demo.com', phone: '3001234567' };
 
+  const mockOrderWorkshop = { id: workshopId, name: 'Taller Demo Bucaramanga', city: 'Bucaramanga' };
+
   const mockWorkOrder = {
     id: workOrderId,
     workshopId,
@@ -43,6 +45,7 @@ describe('WorkOrdersService', () => {
       items: [],
     },
     technician: null,
+    workshop: mockOrderWorkshop,
     statusHistory: [],
     interventionSteps: [],
     survey: null,
@@ -167,6 +170,21 @@ describe('WorkOrdersService', () => {
 
       expect(result.vehicle).toEqual(mockVehicle);
       expect(result.client).toEqual(mockClient);
+    });
+
+    it('incluye workshop (bug real: TechnicianDashboard/ClientServicesPage leen order.workshop.name sin que el include lo trajera)', async () => {
+      prisma.workOrder.findUnique.mockResolvedValue(mockWorkOrder);
+
+      const result = await service.findOne(workOrderId, 'sa-1', Role.SUPER_ADMIN);
+
+      expect(result.workshop).toEqual(mockOrderWorkshop);
+      expect(prisma.workOrder.findUnique).toHaveBeenCalledWith(
+        expect.objectContaining({
+          include: expect.objectContaining({
+            workshop: expect.objectContaining({ select: expect.objectContaining({ name: true }) }),
+          }),
+        }),
+      );
     });
 
     it('no rompe si la orden no tiene quotation/diagnosticRequest (vehicle/client quedan undefined, no lanza)', async () => {

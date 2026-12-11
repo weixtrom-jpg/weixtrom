@@ -47,6 +47,7 @@ export class WorkOrdersService {
       },
     },
     technician: { select: { id: true, firstName: true, lastName: true } },
+    workshop: { select: { id: true, name: true, city: true } },
     statusHistory: { orderBy: { createdAt: 'desc' as const } },
     interventionSteps: { orderBy: { createdAt: 'asc' as const } },
   };
@@ -61,6 +62,7 @@ export class WorkOrdersService {
       },
     },
     technician: { select: { id: true, firstName: true, lastName: true, email: true } },
+    workshop: { select: { id: true, name: true, city: true } },
     statusHistory: { orderBy: { createdAt: 'desc' as const } },
     interventionSteps: {
       orderBy: { createdAt: 'asc' as const },
