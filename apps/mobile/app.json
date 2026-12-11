@@ -22,7 +22,14 @@
     "plugins": [
       "expo-router",
       "expo-secure-store",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "MecaniControl necesita acceso a tus fotos para adjuntarlas a la solicitud de diagnostico.",
+          "microphonePermission": false
+        }
+      ]
     ],
     "extra": {
       "router": {
