@@ -129,7 +129,13 @@ export class QuotationsService {
       where: { id },
       include: {
         items: true,
-        diagnosticRequest: { include: { vehicle: true, client: true, diagnosis: true } },
+        diagnosticRequest: {
+          include: {
+            vehicle: true,
+            client: { select: { id: true, firstName: true, lastName: true, email: true, phone: true } },
+            diagnosis: true,
+          },
+        },
         workshop: true,
         workOrder: true,
         supplierQuoteRequests: {
@@ -289,7 +295,9 @@ export class QuotationsService {
       where: { id: quotationId },
       data: { status: QuotationStatus.SENT },
       include: {
-        diagnosticRequest: { include: { client: true } },
+        diagnosticRequest: {
+          include: { client: { select: { id: true, firstName: true, lastName: true, email: true, phone: true } } },
+        },
         workshop: true,
       },
     });
