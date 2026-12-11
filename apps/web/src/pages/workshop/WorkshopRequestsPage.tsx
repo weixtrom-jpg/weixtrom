@@ -125,9 +125,48 @@ export function WorkshopRequestsPage() {
             <div className="h-4 bg-surface-border rounded w-2/3" />
           </div>
         ) : visibleRequests.length === 0 ? (
-          <div className="text-center py-12 text-text-secondary text-sm">
-            No hay solicitudes{statusFilter ? ` con este filtro` : ''}. Cuando un cliente solicite un diagnostico, aparecera aqui.
-          </div>
+          <>
+            <div className="text-center py-12 text-text-secondary text-sm">
+              {totalPages > 1
+                ? 'Ya respondiste o rechazaste todas las solicitudes de esta pagina. Avanza de pagina para ver mas.'
+                : `No hay solicitudes${statusFilter ? ` con este filtro` : ''}. Cuando un cliente solicite un diagnostico, aparecera aqui.`}
+            </div>
+            {totalPages > 1 && (
+              <div className="flex items-center justify-center gap-1 px-4 py-3 border-t border-surface-border">
+                <button
+                  disabled={page <= 1}
+                  onClick={() => setPage((p) => p - 1)}
+                  className="w-9 h-9 rounded-btn font-mono text-sm flex items-center justify-center disabled:opacity-40 hover:bg-surface-muted transition-colors"
+                >
+                  &lsaquo;
+                </button>
+                {getPageNumbers(page, totalPages).map((p, i) =>
+                  p === '...' ? (
+                    <span key={`ellipsis-${i}`} className="w-9 h-9 flex items-center justify-center text-text-secondary text-sm">...</span>
+                  ) : (
+                    <button
+                      key={p}
+                      onClick={() => setPage(p)}
+                      className={`w-9 h-9 rounded-btn font-mono text-sm flex items-center justify-center transition-colors ${
+                        page === p
+                          ? 'bg-brand-navy text-white'
+                          : 'hover:bg-surface-muted text-text-primary'
+                      }`}
+                    >
+                      {p}
+                    </button>
+                  )
+                )}
+                <button
+                  disabled={page >= totalPages}
+                  onClick={() => setPage((p) => p + 1)}
+                  className="w-9 h-9 rounded-btn font-mono text-sm flex items-center justify-center disabled:opacity-40 hover:bg-surface-muted transition-colors"
+                >
+                  &rsaquo;
+                </button>
+              </div>
+            )}
+          </>
         ) : (
           <>
             {/* Desktop table */}
