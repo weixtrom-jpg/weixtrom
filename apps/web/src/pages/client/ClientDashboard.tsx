@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { DashboardLayout } from '@/layouts';
 import { Card, Badge, Button, Input, AnimatedList, AnimatedListItem, StatusBadge, SkeletonCard, EmptyState } from '@/components/ui';
@@ -12,19 +12,54 @@ const clientNav = [
   { label: 'Mi perfil', href: '/client/profile', icon: 'user' },
 ];
 
-const SERVICE_CATEGORIES = [
-  { value: 'COOLING_SYSTEM', label: 'Sistema de enfriamiento', icon: '❄️' },
-  { value: 'BRAKES', label: 'Frenos', icon: '🛑' },
-  { value: 'SUSPENSION', label: 'Suspension', icon: '🔧' },
-  { value: 'ELECTRICAL', label: 'Electrico', icon: '⚡' },
-  { value: 'ENGINE', label: 'Motor', icon: '🔩' },
-  { value: 'TIRES', label: 'Llantas', icon: '🛞' },
-  { value: 'BATTERY', label: 'Bateria', icon: '🔋' },
-  { value: 'OIL_CHANGE', label: 'Cambio de aceite', icon: '🛢️' },
-  { value: 'TECH_INSPECTION', label: 'Tecnomecanica', icon: '📋' },
-  { value: 'BODYWORK', label: 'Carroceria', icon: '🚗' },
-  { value: 'OTHER', label: 'Otro', icon: '➕' },
+interface CategoryOption {
+  value: string;
+  label: string;
+  icon: string;
+}
+
+interface CategoryGroup {
+  title: string;
+  items: CategoryOption[];
+}
+
+const SERVICE_CATEGORY_GROUPS: CategoryGroup[] = [
+  {
+    title: 'Mantenimiento preventivo basico',
+    items: [
+      { value: 'OIL_CHANGE', label: 'Cambio de aceite', icon: '🛢️' },
+      { value: 'TIRES', label: 'Llantas', icon: '🛞' },
+      { value: 'BATTERY', label: 'Bateria', icon: '🔋' },
+      { value: 'TECH_INSPECTION', label: 'Tecnomecanica', icon: '📋' },
+    ],
+  },
+  {
+    title: 'Mantenimiento correctivo y profundo',
+    items: [
+      { value: 'BRAKES', label: 'Frenos', icon: '🛑' },
+      { value: 'SUSPENSION', label: 'Suspension', icon: '🔧' },
+      { value: 'ENGINE', label: 'Motor', icon: '🔩' },
+      { value: 'ELECTRICAL', label: 'Electrico', icon: '⚡' },
+      { value: 'BODYWORK', label: 'Carroceria', icon: '🚗' },
+      { value: 'COOLING_SYSTEM', label: 'Sistema de enfriamiento', icon: '❄️' },
+    ],
+  },
+  {
+    title: 'Diagnostico',
+    items: [
+      { value: 'OTHER', label: 'No se que tiene mi vehiculo', icon: '❓' },
+    ],
+  },
 ];
+
+const MAX_CATEGORIES = 8;
+const MAX_PHOTOS = 5;
+const MAX_PHOTO_SIZE = 5 * 1024 * 1024;
+const MAX_VIDEO_SIZE = 25 * 1024 * 1024;
+const ALLOWED_PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const ALLOWED_VIDEO_TYPES = ['video/mp4', 'video/quicktime'];
+const DESCRIPTION_MAX = 200;
+const AVAILABILITY_MAX = 200;
 
 interface KpiData {
   vehicles: number;
@@ -47,6 +82,15 @@ interface RecentDiagnostic {
   vehicle: { brand: string; model: string; plate: string };
 }
 
+interface SelectedPhoto {
+  file: File;
+  previewUrl: string;
+}
+
+function formatFileSize(bytes: number) {
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
 export function ClientDashboard() {
   const navigate = useNavigate();
   const [kpis, setKpis] = useState<KpiData | null>(null);
@@ -65,11 +109,16 @@ export function ClientDashboard() {
   const [showForm, setShowForm] = useState(false);
   const [formVehicleId, setFormVehicleId] = useState('');
   const [formDescription, setFormDescription] = useState('');
-  const [formCategory, setFormCategory] = useState('');
+  const [formCategories, setFormCategories] = useState<string[]>([]);
   const [formAvailability, setFormAvailability] = useState('');
   const [formPreferredDate, setFormPreferredDate] = useState('');
+  const [photos, setPhotos] = useState<SelectedPhoto[]>([]);
+  const [video, setVideo] = useState<File | null>(null);
+  const [fileError, setFileError] = useState('');
   const [formSubmitting, setFormSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
+  const photoInputRef = useRef<HTMLInputElement>(null);
+  const videoInputRef = useRef<HTMLInputElement>(null);
 
   const fetchData = useCallback(async () => {
     const results = await Promise.allSettled([
@@ -95,6 +144,13 @@ export function ClientDashboard() {
   }, []);
 
   useEffect(() => { fetchData(); }, [fetchData]);
+
+  useEffect(() => {
+    return () => {
+      photos.forEach((p) => URL.revokeObjectURL(p.previewUrl));
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function handleEdit(diagId: string) {
     if (!editDescription.trim()) return;
@@ -125,35 +181,136 @@ export function ClientDashboard() {
     }
   }
 
+  function toggleCategory(value: string) {
+    setFormCategories((prev) => {
+      if (prev.includes(value)) return prev.filter((v) => v !== value);
+      if (prev.length >= MAX_CATEGORIES) return prev;
+      return [...prev, value];
+    });
+  }
+
   function resetForm() {
     setFormVehicleId('');
     setFormDescription('');
-    setFormCategory('');
+    setFormCategories([]);
     setFormAvailability('');
     setFormPreferredDate('');
+    photos.forEach((p) => URL.revokeObjectURL(p.previewUrl));
+    setPhotos([]);
+    setVideo(null);
+    setFileError('');
     setFormError('');
+    if (photoInputRef.current) photoInputRef.current.value = '';
+    if (videoInputRef.current) videoInputRef.current.value = '';
+  }
+
+  function handlePhotoSelect(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = '';
+    if (files.length === 0) return;
+
+    setFileError('');
+    const accepted: SelectedPhoto[] = [];
+    let rejection = '';
+
+    for (const file of files) {
+      if (photos.length + accepted.length >= MAX_PHOTOS) {
+        rejection = `Solo puedes adjuntar hasta ${MAX_PHOTOS} fotos.`;
+        break;
+      }
+      if (!ALLOWED_PHOTO_TYPES.includes(file.type)) {
+        rejection = `"${file.name}" no es una imagen valida (solo JPG, PNG o WEBP).`;
+        continue;
+      }
+      if (file.size > MAX_PHOTO_SIZE) {
+        rejection = `"${file.name}" excede el tamaño maximo de 5 MB (${formatFileSize(file.size)}).`;
+        continue;
+      }
+      accepted.push({ file, previewUrl: URL.createObjectURL(file) });
+    }
+
+    if (accepted.length > 0) setPhotos((prev) => [...prev, ...accepted]);
+    if (rejection) setFileError(rejection);
+  }
+
+  function removePhoto(index: number) {
+    setPhotos((prev) => {
+      const target = prev[index];
+      if (target) URL.revokeObjectURL(target.previewUrl);
+      return prev.filter((_, i) => i !== index);
+    });
+  }
+
+  function handleVideoSelect(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setFileError('');
+    if (!ALLOWED_VIDEO_TYPES.includes(file.type)) {
+      setFileError('El video debe ser MP4 o MOV.');
+      return;
+    }
+    if (file.size > MAX_VIDEO_SIZE) {
+      setFileError(`El video excede el tamaño maximo de 25 MB (${formatFileSize(file.size)}).`);
+      return;
+    }
+    setVideo(file);
+  }
+
+  function removeVideo() {
+    setVideo(null);
   }
 
   async function handleSubmitDiagnostic(e: React.FormEvent) {
     e.preventDefault();
+    if (formSubmitting) return;
+
     if (!formVehicleId) {
       setFormError('Selecciona un vehiculo');
       return;
     }
-    if (!formDescription.trim()) {
+    const description = formDescription.trim();
+    if (!description) {
       setFormError('Describe el problema');
+      return;
+    }
+    if (description.length > DESCRIPTION_MAX) {
+      setFormError(`La descripcion no puede exceder ${DESCRIPTION_MAX} caracteres`);
+      return;
+    }
+    if (formAvailability.trim().length > AVAILABILITY_MAX) {
+      setFormError(`La disponibilidad no puede exceder ${AVAILABILITY_MAX} caracteres`);
+      return;
+    }
+    if (formCategories.length === 0) {
+      setFormError('Selecciona al menos un tipo de servicio');
       return;
     }
 
     setFormSubmitting(true);
     setFormError('');
     try {
+      const photoUrls: string[] = [];
+      for (const p of photos) {
+        const uploaded = await api.upload<{ url: string }>('/uploads', p.file, 'diagnostics');
+        photoUrls.push(uploaded.url);
+      }
+
+      let videoUrl: string | undefined;
+      if (video) {
+        const uploaded = await api.upload<{ url: string }>('/uploads', video, 'diagnostics');
+        videoUrl = uploaded.url;
+      }
+
       await api.post('/diagnostics', {
         vehicleId: formVehicleId,
-        description: formDescription.trim(),
-        serviceCategory: formCategory || undefined,
+        description,
+        serviceCategories: formCategories,
         availabilityText: formAvailability.trim() || undefined,
         preferredDate: formPreferredDate || undefined,
+        ...(photoUrls.length > 0 && { photoUrls }),
+        ...(videoUrl && { videoUrl }),
       });
       resetForm();
       setShowForm(false);
@@ -172,7 +329,7 @@ export function ClientDashboard() {
   ];
 
   return (
-    
+
     <DashboardLayout roleName="Cliente" navItems={clientNav}>
       <h1 className="text-xl font-bold text-text-primary mb-4">Mi panel</h1>
 
@@ -238,55 +395,74 @@ export function ClientDashboard() {
             </div>
 
             <div className="space-y-1">
-              <label htmlFor="description" className="block text-sm font-medium text-text-primary">
-                Descripcion del problema
-              </label>
+              <div className="flex items-center justify-between">
+                <label htmlFor="description" className="block text-sm font-medium text-text-primary">
+                  Descripcion del problema
+                </label>
+                <span className={`text-xs ${formDescription.length > DESCRIPTION_MAX ? 'text-red-600 font-medium' : 'text-text-secondary'}`}>
+                  {formDescription.length}/{DESCRIPTION_MAX}
+                </span>
+              </div>
               <textarea
                 id="description"
                 value={formDescription}
                 onChange={(e) => setFormDescription(e.target.value)}
                 rows={3}
-                maxLength={2000}
+                maxLength={DESCRIPTION_MAX}
                 className="w-full px-3 py-2 rounded-btn border border-surface-border text-text-primary text-sm placeholder:text-text-secondary/50 focus:outline-none focus:ring-2 focus:ring-brand-orange/50 focus:border-brand-orange transition-colors duration-200"
                 placeholder="Describe el problema que presenta tu vehiculo..."
               />
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-3">
               <label className="block text-sm font-medium text-text-primary">
-                Categoria de servicio <span className="text-text-secondary font-normal">(opcional)</span>
+                Tipo de servicio <span className="text-text-secondary font-normal">(selecciona al menos uno, maximo {MAX_CATEGORIES})</span>
               </label>
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
-                {SERVICE_CATEGORIES.map((cat) => (
-                  <button
-                    key={cat.value}
-                    type="button"
-                    onClick={() => setFormCategory(formCategory === cat.value ? '' : cat.value)}
-                    className={`
-                      flex items-center gap-2 px-3 py-2 rounded-btn border text-sm text-left
-                      transition-all duration-150
-                      ${formCategory === cat.value
-                        ? 'border-brand-orange bg-brand-orange/10 text-brand-orange font-medium ring-1 ring-brand-orange/30'
-                        : 'border-surface-border text-text-primary hover:border-brand-orange/40 hover:bg-surface-muted'}
-                    `}
-                  >
-                    <span className="text-base leading-none">{cat.icon}</span>
-                    <span className="truncate">{cat.label}</span>
-                  </button>
-                ))}
-              </div>
+              {SERVICE_CATEGORY_GROUPS.map((group) => (
+                <div key={group.title} className="space-y-1.5">
+                  <p className="text-[11px] font-semibold text-text-secondary uppercase tracking-[0.06em]">{group.title}</p>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    {group.items.map((cat) => {
+                      const selected = formCategories.includes(cat.value);
+                      return (
+                        <button
+                          key={cat.value}
+                          type="button"
+                          onClick={() => toggleCategory(cat.value)}
+                          aria-pressed={selected}
+                          className={`
+                            flex items-center gap-2 px-3 py-2 rounded-btn border text-sm text-left
+                            transition-all duration-150
+                            ${selected
+                              ? 'border-brand-orange bg-brand-orange/10 text-brand-orange font-medium ring-1 ring-brand-orange/30'
+                              : 'border-surface-border text-text-primary hover:border-brand-orange/40 hover:bg-surface-muted'}
+                          `}
+                        >
+                          <span className="text-base leading-none">{cat.icon}</span>
+                          <span className="truncate">{cat.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
             </div>
 
             <div className="space-y-1">
-              <label htmlFor="availability" className="block text-sm font-medium text-text-primary">
-                Disponibilidad <span className="text-text-secondary font-normal">(opcional)</span>
-              </label>
+              <div className="flex items-center justify-between">
+                <label htmlFor="availability" className="block text-sm font-medium text-text-primary">
+                  Disponibilidad <span className="text-text-secondary font-normal">(opcional)</span>
+                </label>
+                <span className={`text-xs ${formAvailability.length > AVAILABILITY_MAX ? 'text-red-600 font-medium' : 'text-text-secondary'}`}>
+                  {formAvailability.length}/{AVAILABILITY_MAX}
+                </span>
+              </div>
               <textarea
                 id="availability"
                 value={formAvailability}
                 onChange={(e) => setFormAvailability(e.target.value)}
                 rows={2}
-                maxLength={500}
+                maxLength={AVAILABILITY_MAX}
                 className="w-full px-3 py-2 rounded-btn border border-surface-border text-text-primary text-sm placeholder:text-text-secondary/50 focus:outline-none focus:ring-2 focus:ring-brand-orange/50 focus:border-brand-orange transition-colors duration-200"
                 placeholder="Ej: Disponible lunes a viernes de 8am a 12m..."
               />
@@ -299,6 +475,76 @@ export function ClientDashboard() {
                 value={formPreferredDate}
                 onChange={(e) => setFormPreferredDate(e.target.value)}
                 min={new Date().toISOString().split('T')[0]}
+              />
+            </div>
+
+            {/* Photos + video */}
+            <div className="space-y-2">
+              <label className="block text-sm font-medium text-text-primary">
+                Fotos y video <span className="text-text-secondary font-normal">(opcional, hasta {MAX_PHOTOS} fotos y 1 video)</span>
+              </label>
+
+              {fileError && (
+                <div className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-btn">{fileError}</div>
+              )}
+
+              <div className="flex flex-wrap gap-2">
+                {photos.map((p, i) => (
+                  <div key={p.previewUrl} className="relative w-20 h-20">
+                    <img src={p.previewUrl} alt={`Foto ${i + 1}`} className="w-20 h-20 rounded-btn object-cover border border-surface-border" />
+                    <button
+                      type="button"
+                      onClick={() => removePhoto(i)}
+                      aria-label="Quitar foto"
+                      className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-text-primary text-white flex items-center justify-center text-xs leading-none hover:bg-red-600 transition-colors"
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+
+                {photos.length < MAX_PHOTOS && (
+                  <button
+                    type="button"
+                    onClick={() => photoInputRef.current?.click()}
+                    className="w-20 h-20 rounded-btn border-dashed border-2 border-surface-border flex flex-col items-center justify-center text-text-secondary hover:border-brand-orange/50 hover:text-brand-orange transition-colors text-xs gap-1"
+                  >
+                    <span className="text-lg leading-none">+</span>
+                    Foto
+                  </button>
+                )}
+              </div>
+              <input
+                ref={photoInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                multiple
+                onChange={handlePhotoSelect}
+                className="hidden"
+              />
+
+              {video ? (
+                <div className="flex items-center justify-between gap-3 px-3 py-2 rounded-btn border border-surface-border">
+                  <span className="text-sm text-text-primary truncate">🎬 {video.name} ({formatFileSize(video.size)})</span>
+                  <button type="button" onClick={removeVideo} className="text-sm text-red-600 hover:text-red-700 flex-shrink-0">
+                    Quitar
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => videoInputRef.current?.click()}
+                  className="w-full h-10 rounded-btn border-dashed border-2 border-surface-border text-sm text-text-secondary hover:border-brand-orange/50 hover:text-brand-orange transition-colors"
+                >
+                  + Agregar video (opcional, maximo 25 MB)
+                </button>
+              )}
+              <input
+                ref={videoInputRef}
+                type="file"
+                accept="video/mp4,video/quicktime"
+                onChange={handleVideoSelect}
+                className="hidden"
               />
             </div>
 
@@ -340,6 +586,7 @@ export function ClientDashboard() {
                           value={editDescription}
                           onChange={(e) => setEditDescription(e.target.value)}
                           placeholder="Descripcion de la solicitud"
+                          maxLength={DESCRIPTION_MAX}
                         />
                         <div className="flex gap-2">
                           <Button size="sm" loading={editSaving} onClick={() => handleEdit(d.id)}>Guardar</Button>
@@ -391,6 +638,6 @@ export function ClientDashboard() {
         )}
       </Card>
     </DashboardLayout>
-    
+
   );
 }
