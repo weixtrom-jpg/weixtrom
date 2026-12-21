@@ -17,8 +17,7 @@
       "package": "com.weixtrom.mecanicontrol",
       "adaptiveIcon": {
         "backgroundColor": "#1F3864"
-      },
-      "usesCleartextTraffic": true
+      }
     },
     "plugins": [
       "expo-router",
@@ -35,7 +34,8 @@
         "expo-build-properties",
         {
           "android": {
-            "kotlinVersion": "1.9.25"
+            "kotlinVersion": "1.9.25",
+            "usesCleartextTraffic": true
           }
         }
       ]
