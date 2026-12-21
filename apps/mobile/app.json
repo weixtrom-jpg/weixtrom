@@ -30,6 +30,14 @@
           "photosPermission": "MecaniControl necesita acceso a tus fotos para adjuntarlas a la solicitud de diagnostico.",
           "microphonePermission": false
         }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "kotlinVersion": "1.9.25"
+          }
+        }
       ]
     ],
     "extra": {
