@@ -17,7 +17,8 @@
       "package": "com.weixtrom.mecanicontrol",
       "adaptiveIcon": {
         "backgroundColor": "#1F3864"
-      }
+      },
+      "usesCleartextTraffic": true
     },
     "plugins": [
       "expo-router",
