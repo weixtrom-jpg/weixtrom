@@ -22,5 +22,8 @@
   "engines": {
     "node": ">=20"
   },
-  "packageManager": "npm@11.8.0"
+  "packageManager": "npm@11.8.0",
+  "overrides": {
+    "react-native-safe-area-context": "4.12.0"
+  }
 }
