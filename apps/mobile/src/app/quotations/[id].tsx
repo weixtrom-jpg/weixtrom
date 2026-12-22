@@ -110,7 +110,7 @@ export default function QuotationDetailScreen() {
       const data = await api.get<QuotationDetail>(`/quotations/${id}`);
       setQuotation(data);
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Error al cargar la cotizacion';
+      const message = err instanceof Error ? err.message : 'Error al cargar la cotización';
       setError(message);
     }
   }, [id]);
@@ -130,13 +130,13 @@ export default function QuotationDetailScreen() {
 
   const handleApprove = useCallback(() => {
     showConfirm(
-      'Aprobar cotizacion',
-      'Al aprobar se generara una orden de trabajo. Esta accion no se puede deshacer.',
+      'Aprobar cotización',
+      'Al aprobar se generará una orden de trabajo. Esta acción no se puede deshacer.',
       async () => {
         setIsApproving(true);
         try {
           await api.patch(`/quotations/${id}/approve`);
-          showAlert('Cotizacion aprobada', 'Se ha generado una orden de trabajo.');
+          showAlert('Cotización aprobada', 'Se ha generado una orden de trabajo.');
           await loadQuotation();
         } catch (err) {
           const message = err instanceof Error ? err.message : 'Error al aprobar';
@@ -153,7 +153,7 @@ export default function QuotationDetailScreen() {
     setIsRejecting(true);
     try {
       await api.patch(`/quotations/${id}/reject`, { rejectionReason: rejectionReason || undefined });
-      showAlert('Cotizacion rechazada', 'El taller sera notificado.');
+      showAlert('Cotización rechazada', 'El taller será notificado.');
       setShowRejectInput(false);
       setRejectionReason('');
       await loadQuotation();
@@ -195,7 +195,7 @@ export default function QuotationDetailScreen() {
     return (
       <View style={styles.centered}>
         <Ionicons name="alert-circle-outline" size={48} color="#EF4444" />
-        <Text style={styles.errorText}>{error || 'Cotizacion no encontrada'}</Text>
+        <Text style={styles.errorText}>{error || 'Cotización no encontrada'}</Text>
         <TouchableOpacity style={styles.retryButton} onPress={() => {
           setIsLoading(true);
           loadQuotation().finally(() => setIsLoading(false));
@@ -236,7 +236,7 @@ export default function QuotationDetailScreen() {
       <View style={styles.card}>
         <View style={styles.cardTitleRow}>
           <Ionicons name="car-sport" size={20} color={colors.navy} />
-          <Text style={styles.cardTitle}>Vehiculo</Text>
+          <Text style={styles.cardTitle}>Vehículo</Text>
         </View>
         <View style={styles.vehiclePlatePill}>
           <Text style={styles.vehiclePlatePillText}>{quotation.vehicle?.plate}</Text>
@@ -251,7 +251,7 @@ export default function QuotationDetailScreen() {
         <View style={styles.card}>
           <View style={styles.cardTitleRow}>
             <Ionicons name="document-text-outline" size={20} color={colors.navy} />
-            <Text style={styles.cardTitle}>Descripcion</Text>
+            <Text style={styles.cardTitle}>Descripción</Text>
           </View>
           {quotation.description ? (
             <Text style={styles.descriptionBody}>{quotation.description}</Text>
@@ -315,7 +315,7 @@ export default function QuotationDetailScreen() {
         <View style={[styles.card, styles.successCard]}>
           <Ionicons name="checkmark-circle" size={24} color={colors.success} />
           <Text style={styles.successText}>
-            Cotizacion aprobada. Se genero una orden de trabajo.
+            Cotización aprobada. Se generó una orden de trabajo.
           </Text>
         </View>
       )}
@@ -325,7 +325,7 @@ export default function QuotationDetailScreen() {
         <View style={[styles.card, styles.rejectedCard]}>
           <Ionicons name="close-circle" size={24} color="#DC2626" />
           <View style={{ flex: 1 }}>
-            <Text style={styles.rejectedText}>Cotizacion rechazada</Text>
+            <Text style={styles.rejectedText}>Cotización rechazada</Text>
             {quotation.rejectionReason ? (
               <Text style={styles.rejectionReason}>
                 Motivo: {quotation.rejectionReason}
@@ -378,7 +378,7 @@ export default function QuotationDetailScreen() {
               ) : (
                 <>
                   <Ionicons name="checkmark-circle-outline" size={20} color="#fff" />
-                  <Text style={styles.approveButtonText}>Aprobar cotizacion</Text>
+                  <Text style={styles.approveButtonText}>Aprobar cotización</Text>
                 </>
               )}
             </TouchableOpacity>

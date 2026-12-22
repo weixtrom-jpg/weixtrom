@@ -17,7 +17,7 @@ export default function QuotationsLayout() {
           }}
         >
           <Stack.Screen name="index" options={{ title: 'Mis cotizaciones' }} />
-          <Stack.Screen name="[id]" options={{ title: 'Detalle cotizacion' }} />
+          <Stack.Screen name="[id]" options={{ title: 'Detalle cotización' }} />
         </Stack>
       </View>
       <BottomNav />

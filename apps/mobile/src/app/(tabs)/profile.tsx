@@ -8,7 +8,7 @@ const MENU_ITEMS = [
   { key: 'edit', label: 'Editar perfil', icon: 'create-outline' as const },
   { key: 'notifications', label: 'Notificaciones', icon: 'notifications-outline' as const },
   { key: 'help', label: 'Ayuda', icon: 'help-circle-outline' as const },
-  { key: 'logout', label: 'Cerrar sesion', icon: 'log-out-outline' as const },
+  { key: 'logout', label: 'Cerrar sesión', icon: 'log-out-outline' as const },
 ];
 
 export default function ProfileTab() {
@@ -21,7 +21,7 @@ export default function ProfileTab() {
   const displayRole = user?.role ? user.role.replace(/_/g, ' ') : '';
 
   function handleLogout() {
-    showConfirm('Cerrar sesion', 'Estas seguro de que deseas cerrar sesion?', () => logout(), 'Cerrar sesion');
+    showConfirm('Cerrar sesión', 'Estás seguro de que deseas cerrar sesión?', () => logout(), 'Cerrar sesión');
   }
 
   function handleMenuPress(item: string) {

@@ -66,20 +66,20 @@ const MAX_PHOTOS = 5;
 const SERVICE_CATEGORY_LABELS: Record<string, string> = {
   COOLING_SYSTEM: 'Sistema de enfriamiento',
   BRAKES: 'Frenos',
-  SUSPENSION: 'Suspension',
-  ELECTRICAL: 'Electrico',
+  SUSPENSION: 'Suspensión',
+  ELECTRICAL: 'Eléctrico',
   ENGINE: 'Motor',
   TIRES: 'Llantas',
-  BATTERY: 'Bateria',
+  BATTERY: 'Batería',
   OIL_CHANGE: 'Cambio de aceite',
-  TECH_INSPECTION: 'Tecnomecanica',
-  BODYWORK: 'Carroceria',
+  TECH_INSPECTION: 'Tecnomecánica',
+  BODYWORK: 'Carrocería',
   OTHER: 'Otro',
 };
 
 const CATEGORY_GROUPS: { title: string; subtitle?: string; categories: string[] }[] = [
   {
-    title: 'Mantenimiento preventivo basico',
+    title: 'Mantenimiento preventivo básico',
     categories: ['OIL_CHANGE', 'TIRES', 'BATTERY', 'TECH_INSPECTION'],
   },
   {
@@ -87,8 +87,8 @@ const CATEGORY_GROUPS: { title: string; subtitle?: string; categories: string[] 
     categories: ['BRAKES', 'SUSPENSION', 'ENGINE', 'ELECTRICAL', 'BODYWORK', 'COOLING_SYSTEM'],
   },
   {
-    title: 'Diagnostico',
-    subtitle: 'No se que tiene mi vehiculo',
+    title: 'Diagnóstico',
+    subtitle: 'No sé qué tiene mi vehículo',
     categories: ['OTHER'],
   },
 ];
@@ -133,7 +133,7 @@ export default function NewDiagnostic() {
           }
         } catch (err) {
           if (!cancelled) {
-            const msg = err instanceof Error ? err.message : 'Error al cargar vehiculos';
+            const msg = err instanceof Error ? err.message : 'Error al cargar vehículos';
             setVehicleError(msg);
           }
         } finally {
@@ -152,7 +152,7 @@ export default function NewDiagnostic() {
         return prev.filter((c) => c !== category);
       }
       if (prev.length >= MAX_CATEGORIES) {
-        setErrors((e) => ({ ...e, serviceCategories: `No puedes seleccionar mas de ${MAX_CATEGORIES} categorias` }));
+        setErrors((e) => ({ ...e, serviceCategories: `No puedes seleccionar más de ${MAX_CATEGORIES} categorías` }));
         return prev;
       }
       setErrors((e) => ({ ...e, serviceCategories: undefined }));
@@ -224,22 +224,22 @@ export default function NewDiagnostic() {
     const newErrors: FormErrors = {};
 
     if (!selectedVehicleId) {
-      newErrors.vehicleId = 'Selecciona un vehiculo';
+      newErrors.vehicleId = 'Selecciona un vehículo';
     }
 
     const trimmed = description.trim();
     if (!trimmed) {
-      newErrors.description = 'La descripcion es obligatoria';
+      newErrors.description = 'La descripción es obligatoria';
     } else if (trimmed.length < 10) {
-      newErrors.description = 'La descripcion debe tener al menos 10 caracteres';
+      newErrors.description = 'La descripción debe tener al menos 10 caracteres';
     } else if (trimmed.length > DESCRIPTION_MAX_LENGTH) {
-      newErrors.description = `La descripcion no puede exceder ${DESCRIPTION_MAX_LENGTH} caracteres`;
+      newErrors.description = `La descripción no puede exceder ${DESCRIPTION_MAX_LENGTH} caracteres`;
     }
 
     if (selectedCategories.length === 0) {
       newErrors.serviceCategories = 'Selecciona al menos un servicio';
     } else if (selectedCategories.length > MAX_CATEGORIES) {
-      newErrors.serviceCategories = `No puedes seleccionar mas de ${MAX_CATEGORIES} categorias`;
+      newErrors.serviceCategories = `No puedes seleccionar más de ${MAX_CATEGORIES} categorías`;
     }
 
     if (availabilityText.trim().length > AVAILABILITY_MAX_LENGTH) {
@@ -304,7 +304,7 @@ export default function NewDiagnostic() {
 
       showAlert(
         'Solicitud creada',
-        'Tu solicitud de diagnostico ha sido enviada. Los talleres interesados te enviaran una propuesta.',
+        'Tu solicitud de diagnóstico ha sido enviada. Los talleres interesados te enviarán una propuesta.',
         () => router.replace(`/diagnostics/${created.id}`),
       );
     } catch (err) {
@@ -334,7 +334,7 @@ export default function NewDiagnostic() {
           {/* Vehicle selection */}
           <View style={styles.fieldGroup}>
             <Text style={styles.label}>
-              Vehiculo <Text style={styles.required}>*</Text>
+              Vehículo <Text style={styles.required}>*</Text>
             </Text>
 
             {isLoadingVehicles ? (
@@ -346,13 +346,13 @@ export default function NewDiagnostic() {
             ) : vehicles.length === 0 ? (
               <View style={styles.vehicleEmptyContainer}>
                 <Text style={styles.vehicleEmptyText}>
-                  No tienes vehiculos activos. Registra uno primero.
+                  No tienes vehículos activos. Registra uno primero.
                 </Text>
                 <TouchableOpacity
                   style={styles.registerLink}
                   onPress={() => router.push('/vehicle/register')}
                 >
-                  <Text style={styles.registerLinkText}>Registrar vehiculo</Text>
+                  <Text style={styles.registerLinkText}>Registrar vehículo</Text>
                 </TouchableOpacity>
               </View>
             ) : (
@@ -436,7 +436,7 @@ export default function NewDiagnostic() {
           {/* Description */}
           <View style={styles.fieldGroup}>
             <Text style={styles.label}>
-              Descripcion del problema <Text style={styles.required}>*</Text>
+              Descripción del problema <Text style={styles.required}>*</Text>
             </Text>
             <TextInput
               style={[
@@ -449,7 +449,7 @@ export default function NewDiagnostic() {
                 setDescription(text);
                 if (errors.description) setErrors((prev) => ({ ...prev, description: undefined }));
               }}
-              placeholder="Describe el problema o sintoma que presenta tu vehiculo (min. 10 caracteres)"
+              placeholder="Describe el problema o síntoma que presenta tu vehículo (min. 10 caracteres)"
               placeholderTextColor={colors.textMuted}
               multiline
               numberOfLines={5}
@@ -484,7 +484,7 @@ export default function NewDiagnostic() {
 
           {/* Photos */}
           <View style={styles.fieldGroup}>
-            <Text style={styles.label}>Fotos (opcional, maximo {MAX_PHOTOS})</Text>
+            <Text style={styles.label}>Fotos (opcional, máximo {MAX_PHOTOS})</Text>
             <View style={styles.mediaRow}>
               {photos.map((photo, index) => (
                 <View key={photo.uri} style={styles.mediaThumbWrapper}>
@@ -508,7 +508,7 @@ export default function NewDiagnostic() {
 
           {/* Video */}
           <View style={styles.fieldGroup}>
-            <Text style={styles.label}>Video (opcional, maximo 1)</Text>
+            <Text style={styles.label}>Video (opcional, máximo 1)</Text>
             {video ? (
               <View style={styles.videoRow}>
                 <View style={styles.videoInfo}>
@@ -544,7 +544,7 @@ export default function NewDiagnostic() {
             {isSubmitting ? (
               <ActivityIndicator color="#fff" />
             ) : (
-              <Text style={styles.submitButtonText}>Solicitar diagnostico</Text>
+              <Text style={styles.submitButtonText}>Solicitar diagnóstico</Text>
             )}
           </TouchableOpacity>
         </View>

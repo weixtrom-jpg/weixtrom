@@ -24,7 +24,7 @@ export default function LoginScreen() {
     try {
       await login(email, password);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Error al iniciar sesion');
+      setError(err instanceof Error ? err.message : 'Error al iniciar sesión');
     } finally {
       setLoading(false);
     }
@@ -46,8 +46,8 @@ export default function LoginScreen() {
 
         {/* Card */}
         <View style={styles.card}>
-          <Text style={styles.heading}>Inicia sesion</Text>
-          <Text style={styles.headingSub}>Accede a tus vehiculos y servicios.</Text>
+          <Text style={styles.heading}>Inicia sesión</Text>
+          <Text style={styles.headingSub}>Accede a tus vehículos y servicios.</Text>
 
           {error ? (
             <View style={styles.errorBox}>
@@ -55,7 +55,7 @@ export default function LoginScreen() {
             </View>
           ) : null}
 
-          <Text style={styles.label}>Correo electronico</Text>
+          <Text style={styles.label}>Correo electrónico</Text>
           <TextInput
             style={styles.input}
             value={email}
@@ -67,7 +67,7 @@ export default function LoginScreen() {
             autoComplete="email"
           />
 
-          <Text style={styles.label}>Contrasena</Text>
+          <Text style={styles.label}>Contraseña</Text>
           <TextInput
             style={styles.input}
             value={password}
@@ -78,9 +78,11 @@ export default function LoginScreen() {
             autoComplete="password"
           />
 
-          <TouchableOpacity style={styles.forgotLink}>
-            <Text style={styles.forgotText}>Olvidaste tu contrasena?</Text>
-          </TouchableOpacity>
+          <Link href="/(auth)/forgot-password" asChild>
+            <TouchableOpacity style={styles.forgotLink}>
+              <Text style={styles.forgotText}>¿Olvidaste tu contraseña?</Text>
+            </TouchableOpacity>
+          </Link>
 
           <TouchableOpacity
             style={[styles.button, loading && styles.buttonDisabled]}
@@ -89,7 +91,7 @@ export default function LoginScreen() {
             activeOpacity={0.8}
           >
             <Text style={styles.buttonText}>
-              {loading ? 'Ingresando...' : 'Iniciar sesion'}
+              {loading ? 'Ingresando...' : 'Iniciar sesión'}
             </Text>
           </TouchableOpacity>
 

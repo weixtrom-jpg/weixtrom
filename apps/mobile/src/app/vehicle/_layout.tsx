@@ -16,8 +16,8 @@ export default function VehicleLayout() {
             headerBackTitle: '',
           }}
         >
-          <Stack.Screen name="register" options={{ title: 'Registrar vehiculo' }} />
-          <Stack.Screen name="[id]" options={{ title: 'Detalle del vehiculo' }} />
+          <Stack.Screen name="register" options={{ title: 'Registrar vehículo' }} />
+          <Stack.Screen name="[id]" options={{ title: 'Detalle del vehículo' }} />
         </Stack>
       </View>
       <BottomNav />

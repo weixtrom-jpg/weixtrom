@@ -27,7 +27,7 @@ export default function TabsLayout() {
         <Tabs.Screen
           name="vehicles"
           options={{
-            title: 'Vehiculos',
+            title: 'Vehículos',
             tabBarIcon: ({ color, size }) => <Ionicons name="car-outline" size={size} color={color} />,
           }}
         />

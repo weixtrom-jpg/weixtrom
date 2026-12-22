@@ -73,7 +73,7 @@ interface DiagnosticDetail {
 
 const STATUS_CONFIG: Record<string, { label: string; bg: string; color: string }> = {
   PENDING: { label: 'Pendiente', bg: colors.badgeNavy.bg, color: colors.badgeNavy.fg },
-  TAKEN: { label: 'En atencion', bg: colors.badgeAmber.bg, color: colors.badgeAmber.fg },
+  TAKEN: { label: 'En atención', bg: colors.badgeAmber.bg, color: colors.badgeAmber.fg },
   DIAGNOSED: { label: 'Diagnosticada', bg: colors.badgeGreen.bg, color: colors.badgeGreen.fg },
   EXPIRED: { label: 'Expirada', bg: colors.badgeGray.bg, color: colors.badgeGray.fg },
 };
@@ -81,14 +81,14 @@ const STATUS_CONFIG: Record<string, { label: string; bg: string; color: string }
 const SERVICE_CATEGORY_LABELS: Record<string, string> = {
   COOLING_SYSTEM: 'Sistema de enfriamiento',
   BRAKES: 'Frenos',
-  SUSPENSION: 'Suspension',
-  ELECTRICAL: 'Electrico',
+  SUSPENSION: 'Suspensión',
+  ELECTRICAL: 'Eléctrico',
   ENGINE: 'Motor',
   TIRES: 'Llantas',
-  BATTERY: 'Bateria',
+  BATTERY: 'Batería',
   OIL_CHANGE: 'Cambio de aceite',
-  TECH_INSPECTION: 'Tecnomecanica',
-  BODYWORK: 'Carroceria',
+  TECH_INSPECTION: 'Tecnomecánica',
+  BODYWORK: 'Carrocería',
   OTHER: 'Otro',
 };
 
@@ -124,7 +124,7 @@ function formatDate(dateStr: string): string {
 // Timeline steps
 const STEPS = [
   { key: 'PENDING', label: 'Solicitada' },
-  { key: 'TAKEN', label: 'En atencion' },
+  { key: 'TAKEN', label: 'En atención' },
   { key: 'DIAGNOSED', label: 'Diagnosticada' },
 ] as const;
 
@@ -253,7 +253,7 @@ export default function DiagnosticDetailScreen() {
       <View style={styles.card}>
         <View style={styles.cardTitleRow}>
           <Ionicons name="car-sport" size={20} color={colors.navy} />
-          <Text style={styles.cardTitle}>Vehiculo</Text>
+          <Text style={styles.cardTitle}>Vehículo</Text>
         </View>
         <View style={styles.vehiclePlatePill}>
           <Text style={styles.vehiclePlatePillText}>{diagnostic.vehicle?.plate}</Text>
@@ -270,7 +270,7 @@ export default function DiagnosticDetailScreen() {
       <View style={styles.card}>
         <View style={styles.cardTitleRow}>
           <Ionicons name="document-text-outline" size={20} color={colors.navy} />
-          <Text style={styles.cardTitle}>Descripcion del problema</Text>
+          <Text style={styles.cardTitle}>Descripción del problema</Text>
         </View>
         <Text style={styles.descriptionBody}>{diagnostic.description}</Text>
       </View>
@@ -392,7 +392,7 @@ export default function DiagnosticDetailScreen() {
         <View style={[styles.card, styles.expiredCard]}>
           <Ionicons name="time-outline" size={24} color={colors.textSecondary} />
           <Text style={styles.expiredText}>
-            Esta solicitud ha expirado. Puedes crear una nueva solicitud de diagnostico.
+            Esta solicitud ha expirado. Puedes crear una nueva solicitud de diagnóstico.
           </Text>
         </View>
       )}
@@ -433,7 +433,7 @@ export default function DiagnosticDetailScreen() {
 
                   {offer.workshop.averageRating != null && (
                     <Text style={styles.offerDetail}>
-                      Calificacion: {Number(offer.workshop.averageRating).toFixed(1)} / 5
+                      Calificación: {Number(offer.workshop.averageRating).toFixed(1)} / 5
                     </Text>
                   )}
 
@@ -480,7 +480,7 @@ export default function DiagnosticDetailScreen() {
         <View style={[styles.card, styles.warningCard]}>
           <Ionicons name="construct-outline" size={24} color={colors.badgeAmber.fg} />
           <Text style={styles.warningText}>
-            Un taller esta revisando tu vehiculo
+            Un taller está revisando tu vehículo
           </Text>
         </View>
       )}
@@ -490,13 +490,13 @@ export default function DiagnosticDetailScreen() {
         <View style={[styles.card, styles.successCard]}>
           <View style={styles.cardTitleRow}>
             <Ionicons name="checkmark-circle" size={20} color={colors.success} />
-            <Text style={[styles.cardTitle, { color: colors.success }]}>Resultado del diagnostico</Text>
+            <Text style={[styles.cardTitle, { color: colors.success }]}>Resultado del diagnóstico</Text>
           </View>
 
           <Text style={styles.diagnosisLabel}>Hallazgos</Text>
           <Text style={styles.diagnosisBody}>{diagnostic.diagnosis.findings}</Text>
 
-          <Text style={[styles.diagnosisLabel, { marginTop: 16 }]}>Recomendacion</Text>
+          <Text style={[styles.diagnosisLabel, { marginTop: 16 }]}>Recomendación</Text>
           <Text style={styles.diagnosisBody}>{diagnostic.diagnosis.recommendation}</Text>
         </View>
       )}

@@ -41,13 +41,13 @@ export default function HomeScreen() {
 
         {/* Brand */}
         <Text style={styles.title}>WEIXTROM</Text>
-        <Text style={styles.subtitle}>Gestion de mantenimiento vehicular</Text>
+        <Text style={styles.subtitle}>Gestión de mantenimiento vehicular</Text>
       </View>
 
       {/* Buttons */}
       <View style={styles.buttonsContainer}>
         <Pressable style={styles.loginButton} onPress={handleLogin}>
-          <Text style={styles.loginButtonText}>Iniciar sesion</Text>
+          <Text style={styles.loginButtonText}>Iniciar sesión</Text>
         </Pressable>
 
         <Pressable style={styles.registerButton} onPress={handleRegister}>

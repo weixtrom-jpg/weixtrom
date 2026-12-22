@@ -65,7 +65,7 @@ interface QuotationsResponse {
 
 const STATUS_CONFIG: Record<string, { label: string; bg: string; color: string }> = {
   PENDING: { label: 'Pendiente', bg: colors.badgeGray.bg, color: colors.badgeGray.fg },
-  TAKEN: { label: 'En atencion', bg: colors.badgeOrange.bg, color: colors.badgeOrange.fg },
+  TAKEN: { label: 'En atención', bg: colors.badgeOrange.bg, color: colors.badgeOrange.fg },
 };
 
 function getStatusConfig(status: string) {
@@ -141,13 +141,13 @@ export default function ServicesTab() {
         <View style={styles.emptyContainer}>
           <Text style={styles.emptyTitle}>Sin servicios activos</Text>
           <Text style={styles.emptyText}>
-            Solicita un diagnostico para tu vehiculo y un taller lo atendera.
+            Solicita un diagnóstico para tu vehículo y un taller lo atenderá.
           </Text>
           <TouchableOpacity
             style={styles.addButton}
             onPress={() => router.push('/diagnostics/new')}
           >
-            <Text style={styles.addButtonText}>Solicitar diagnostico</Text>
+            <Text style={styles.addButtonText}>Solicitar diagnóstico</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -238,7 +238,7 @@ export default function ServicesTab() {
                 </Text>
                 <View style={styles.quotationFooter}>
                   <Text style={styles.quotationTotal}>{formatCOP.format(item.total)}</Text>
-                  <Text style={styles.quotationHint}>Pendiente de aprobacion</Text>
+                  <Text style={styles.quotationHint}>Pendiente de aprobación</Text>
                 </View>
               </TouchableOpacity>
             ))}
@@ -255,7 +255,7 @@ export default function ServicesTab() {
             style={styles.addButton}
             onPress={() => router.push('/diagnostics/new')}
           >
-            <Text style={styles.addButtonText}>Solicitar diagnostico</Text>
+            <Text style={styles.addButtonText}>Solicitar diagnóstico</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>
@@ -269,13 +269,13 @@ export default function ServicesTab() {
         <Ionicons name="construct-outline" size={64} color={colors.textMuted} />
         <Text style={styles.emptyTitle}>Sin servicios activos</Text>
         <Text style={styles.emptyText}>
-          Solicita un diagnostico para tu vehiculo y un taller lo atendera.
+          Solicita un diagnóstico para tu vehículo y un taller lo atenderá.
         </Text>
         <TouchableOpacity
           style={styles.addButton}
           onPress={() => router.push('/diagnostics/new')}
         >
-          <Text style={styles.addButtonText}>Solicitar diagnostico</Text>
+          <Text style={styles.addButtonText}>Solicitar diagnóstico</Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={styles.historyLink}

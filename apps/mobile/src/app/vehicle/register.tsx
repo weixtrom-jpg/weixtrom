@@ -57,7 +57,7 @@ export default function RegisterVehicle() {
     if (!cleanPlate) {
       newErrors.plate = 'La placa es obligatoria';
     } else if (!PLATE_REGEX.test(cleanPlate)) {
-      newErrors.plate = 'Formato invalido. Ej: ABC12D o ABC123';
+      newErrors.plate = 'Formato inválido. Ej: ABC12D o ABC123';
     }
 
     if (!brand.trim()) {
@@ -70,9 +70,9 @@ export default function RegisterVehicle() {
 
     const yearNum = parseInt(year, 10);
     if (!year.trim()) {
-      newErrors.year = 'El ano es obligatorio';
+      newErrors.year = 'El año es obligatorio';
     } else if (isNaN(yearNum) || yearNum < 1900 || yearNum > currentYear + 1) {
-      newErrors.year = `Ingrese un ano entre 1900 y ${currentYear + 1}`;
+      newErrors.year = `Ingrese un año entre 1900 y ${currentYear + 1}`;
     }
 
     setErrors(newErrors);
@@ -94,9 +94,9 @@ export default function RegisterVehicle() {
         color: color.trim() || undefined,
       });
 
-      showAlert('Vehiculo registrado', 'Tu vehiculo ha sido registrado exitosamente.', () => router.back());
+      showAlert('Vehículo registrado', 'Tu vehículo ha sido registrado exitosamente.', () => router.back());
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Error al registrar vehiculo';
+      const message = err instanceof Error ? err.message : 'Error al registrar vehículo';
       setServerError(message);
     } finally {
       setIsSubmitting(false);
@@ -113,7 +113,7 @@ export default function RegisterVehicle() {
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.formCard}>
-          <Text style={styles.formTitle}>Registrar vehiculo</Text>
+          <Text style={styles.formTitle}>Registrar vehículo</Text>
 
           {serverError && (
             <View style={styles.serverErrorContainer}>
@@ -179,10 +179,10 @@ export default function RegisterVehicle() {
             {errors.model && <Text style={styles.errorText}>{errors.model}</Text>}
           </View>
 
-          {/* Ano */}
+          {/* Año */}
           <View style={styles.fieldGroup}>
             <Text style={styles.label}>
-              Ano <Text style={styles.required}>*</Text>
+              Año <Text style={styles.required}>*</Text>
             </Text>
             <TextInput
               style={[styles.input, styles.inputMono, errors.year && styles.inputError]}

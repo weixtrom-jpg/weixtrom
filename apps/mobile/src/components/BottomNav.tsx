@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 const TABS = [
   { key: '/(tabs)', label: 'Inicio', icon: 'home-outline' as const, iconActive: 'home' as const },
-  { key: '/(tabs)/vehicles', label: 'Vehiculos', icon: 'car-outline' as const, iconActive: 'car' as const },
+  { key: '/(tabs)/vehicles', label: 'Vehículos', icon: 'car-outline' as const, iconActive: 'car' as const },
   { key: '/(tabs)/services', label: 'Servicios', icon: 'construct-outline' as const, iconActive: 'construct' as const },
   { key: '/(tabs)/invoices', label: 'Facturas', icon: 'document-text-outline' as const, iconActive: 'document-text' as const },
   { key: '/(tabs)/profile', label: 'Perfil', icon: 'person-outline' as const, iconActive: 'person' as const },

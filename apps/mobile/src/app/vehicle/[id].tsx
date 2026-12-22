@@ -67,9 +67,9 @@ interface LegalObligationsResponse {
 
 const HISTORY_TYPES = [
   { key: '', label: 'Todos' },
-  { key: 'diagnostic', label: 'Diagnosticos' },
+  { key: 'diagnostic', label: 'Diagnósticos' },
   { key: 'quotation', label: 'Cotizaciones' },
-  { key: 'workorder', label: 'Ordenes' },
+  { key: 'workorder', label: 'Órdenes' },
   { key: 'invoice', label: 'Facturas' },
 ] as const;
 
@@ -78,7 +78,7 @@ const OBLIGATION_TYPES = ['SOAT', 'RTM', 'INSURANCE'] as const;
 function getObligationLabel(type: string): string {
   switch (type) {
     case 'SOAT': return 'SOAT';
-    case 'RTM': return 'Revision tecnico-mecanica';
+    case 'RTM': return 'Revisión técnico-mecánica';
     case 'INSURANCE': return 'Seguro';
     default: return type;
   }
@@ -105,8 +105,8 @@ function getHistoryIcon(type: string): keyof typeof Ionicons.glyphMap {
 
 function getHistoryTypeLabel(type: string): string {
   switch (type) {
-    case 'diagnostic': return 'Diagnostico';
-    case 'quotation': return 'Cotizacion';
+    case 'diagnostic': return 'Diagnóstico';
+    case 'quotation': return 'Cotización';
     case 'workorder': return 'Orden de trabajo';
     case 'invoice': return 'Factura';
     default: return type;
@@ -129,7 +129,7 @@ function getObligationStatusConfig(status: 'valid' | 'warning' | 'expired') {
     case 'valid':
       return { label: 'Vigente', bg: colors.badgeGreen.bg, color: colors.badgeGreen.fg };
     case 'warning':
-      return { label: 'Proximo a vencer', bg: colors.badgeAmber.bg, color: colors.badgeAmber.fg };
+      return { label: 'Próximo a vencer', bg: colors.badgeAmber.bg, color: colors.badgeAmber.fg };
     case 'expired':
       return { label: 'Vencido', bg: colors.badgeRed.bg, color: colors.badgeRed.fg };
   }
@@ -193,7 +193,7 @@ export default function VehicleDetail() {
       const v = await api.get<Vehicle>(`/vehicles/${id}`);
       setVehicle(v);
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Error al cargar vehiculo';
+      const message = err instanceof Error ? err.message : 'Error al cargar vehículo';
       setError(message);
     }
   }, [id]);
@@ -269,8 +269,8 @@ export default function VehicleDetail() {
 
     const action = vehicle.status === 'ACTIVE' ? 'inactivar' : 'reactivar';
     showConfirm(
-      `${vehicle.status === 'ACTIVE' ? 'Inactivar' : 'Reactivar'} vehiculo`,
-      `Estas seguro de que deseas ${action} este vehiculo?`,
+      `${vehicle.status === 'ACTIVE' ? 'Inactivar' : 'Reactivar'} vehículo`,
+      `Estás seguro de que deseas ${action} este vehículo?`,
       async () => {
         setIsTogglingStatus(true);
         try {
@@ -306,7 +306,7 @@ export default function VehicleDetail() {
       return;
     }
     if (!validateDate(obligationDate.trim())) {
-      setObligationError('Formato invalido. Use AAAA-MM-DD');
+      setObligationError('Formato inválido. Use AAAA-MM-DD');
       return;
     }
 
@@ -321,7 +321,7 @@ export default function VehicleDetail() {
       setObligationType('SOAT');
       await loadObligations();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Error al agregar obligacion';
+      const msg = err instanceof Error ? err.message : 'Error al agregar obligación';
       setObligationError(msg);
     } finally {
       setIsSavingObligation(false);
@@ -336,7 +336,7 @@ export default function VehicleDetail() {
       return;
     }
     if (!validateDate(obligationDate.trim())) {
-      setObligationError('Formato invalido. Use AAAA-MM-DD');
+      setObligationError('Formato inválido. Use AAAA-MM-DD');
       return;
     }
 
@@ -349,7 +349,7 @@ export default function VehicleDetail() {
       setObligationDate('');
       await loadObligations();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Error al renovar obligacion';
+      const msg = err instanceof Error ? err.message : 'Error al renovar obligación';
       setObligationError(msg);
     } finally {
       setIsSavingObligation(false);
@@ -358,8 +358,8 @@ export default function VehicleDetail() {
 
   function handleDeleteObligation(obligation: LegalObligation) {
     showConfirm(
-      'Eliminar obligacion',
-      `Deseas eliminar la obligacion ${getObligationLabel(obligation.type)}?`,
+      'Eliminar obligación',
+      `Deseas eliminar la obligación ${getObligationLabel(obligation.type)}?`,
       async () => {
         try {
           await api.delete(`/vehicles/${id}/legal-obligations/${obligation.id}`);
@@ -387,7 +387,7 @@ export default function VehicleDetail() {
     return (
       <View style={styles.centered}>
         <Ionicons name="alert-circle-outline" size={48} color="#EF4444" />
-        <Text style={styles.errorText}>{error || 'Vehiculo no encontrado'}</Text>
+        <Text style={styles.errorText}>{error || 'Vehículo no encontrado'}</Text>
         <TouchableOpacity style={styles.retryButton} onPress={() => {
           setIsLoading(true);
           loadAll().finally(() => setIsLoading(false));
@@ -523,7 +523,7 @@ export default function VehicleDetail() {
               <View style={styles.emptySection}>
                 <Ionicons name="time-outline" size={40} color="#D1D5DB" />
                 <Text style={styles.emptySectionText}>
-                  Este vehiculo aun no tiene historial
+                  Este vehículo aún no tiene historial
                 </Text>
               </View>
             ) : (
@@ -564,7 +564,7 @@ export default function VehicleDetail() {
                     {isLoadingMoreHistory ? (
                       <ActivityIndicator size="small" color={colors.navy} />
                     ) : (
-                      <Text style={styles.loadMoreText}>Cargar mas</Text>
+                      <Text style={styles.loadMoreText}>Cargar más</Text>
                     )}
                   </TouchableOpacity>
                 )}
@@ -652,7 +652,7 @@ export default function VehicleDetail() {
               }}
             >
               <Ionicons name="add-circle" size={20} color={colors.orange} />
-              <Text style={styles.addObligationText}>Agregar obligacion</Text>
+              <Text style={styles.addObligationText}>Agregar obligación</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -670,7 +670,7 @@ export default function VehicleDetail() {
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
           <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Agregar obligacion legal</Text>
+            <Text style={styles.modalTitle}>Agregar obligación legal</Text>
 
             {obligationError && (
               <Text style={styles.modalError}>{obligationError}</Text>

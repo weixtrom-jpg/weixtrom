@@ -21,7 +21,7 @@ export default function HomeTab() {
             <Ionicons name="alert-circle-outline" size={20} color={colors.navy} />
           </View>
         </View>
-        <Text style={styles.emptyText}>No tienes alertas proximas</Text>
+        <Text style={styles.emptyText}>No tienes alertas próximas</Text>
       </View>
 
       {/* Servicios activos */}
@@ -43,7 +43,7 @@ export default function HomeTab() {
             <Ionicons name="receipt-outline" size={20} color={colors.navy} />
           </View>
         </View>
-        <Text style={styles.emptyText}>Estas al dia con tus pagos</Text>
+        <Text style={styles.emptyText}>Estás al día con tus pagos</Text>
       </View>
     </ScrollView>
   );

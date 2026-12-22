@@ -55,7 +55,7 @@ export default function VehiclesTab() {
       setPage(res.page);
       setTotalPages(res.totalPages);
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Error al cargar vehiculos';
+      const message = err instanceof Error ? err.message : 'Error al cargar vehículos';
       setError(message);
     }
   }, []);
@@ -110,9 +110,9 @@ export default function VehiclesTab() {
           <View style={styles.emptyIconBox}>
             <Ionicons name="car-outline" size={32} color={colors.navy} />
           </View>
-          <Text style={styles.emptyTitle}>Sin vehiculos registrados</Text>
+          <Text style={styles.emptyTitle}>Sin vehículos registrados</Text>
           <Text style={styles.emptyText}>
-            Registra tu primer vehiculo para empezar a gestionar su mantenimiento.
+            Registra tu primer vehículo para empezar a gestionar su mantenimiento.
           </Text>
           <TouchableOpacity
             style={styles.addButton}

@@ -17,7 +17,7 @@ export default function DiagnosticsLayout() {
           }}
         >
           <Stack.Screen name="index" options={{ title: 'Mis solicitudes' }} />
-          <Stack.Screen name="new" options={{ title: 'Solicitar diagnostico' }} />
+          <Stack.Screen name="new" options={{ title: 'Solicitar diagnóstico' }} />
           <Stack.Screen name="[id]" options={{ title: 'Detalle de solicitud' }} />
         </Stack>
       </View>

@@ -16,6 +16,7 @@ interface AuthContextType {
   isLoading: boolean;
   login: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
+  forgotPassword: (email: string) => Promise<{ message: string }>;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -79,8 +80,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   }
 
+  async function forgotPassword(email: string) {
+    return api.post<{ message: string }>('/auth/forgot-password', { email });
+  }
+
   return (
-    <AuthContext.Provider value={{ user, isLoading, login, logout }}>
+    <AuthContext.Provider value={{ user, isLoading, login, logout, forgotPassword }}>
       {children}
     </AuthContext.Provider>
   );

@@ -11,7 +11,7 @@ export default function InvoicesTab() {
         </View>
         <Text style={styles.emptyTitle}>Sin facturas</Text>
         <Text style={styles.emptyText}>
-          Tus facturas apareceran aqui cuando completes un servicio.
+          Tus facturas aparecerán aquí cuando completes un servicio.
         </Text>
       </View>
     </View>

@@ -8,10 +8,10 @@ import { api } from '../../lib/api';
 import { colors, typography, radii, shadows, sizes, spacing } from '../../theme/tokens';
 
 const ROLES: { value: string; label: string; desc: string; icon: keyof typeof Ionicons.glyphMap }[] = [
-  { value: 'CLIENT', label: 'Propietario', desc: 'Gestiona tus vehiculos', icon: 'car' },
+  { value: 'CLIENT', label: 'Propietario', desc: 'Gestiona tus vehículos', icon: 'car' },
   { value: 'WORKSHOP_ADMIN', label: 'Taller', desc: 'Administra tu taller', icon: 'build' },
   { value: 'SUPPLIER_ADMIN', label: 'Proveedor', desc: 'Vende repuestos', icon: 'cube' },
-  { value: 'TECHNICIAN', label: 'Tecnico', desc: 'Repara vehiculos', icon: 'construct' },
+  { value: 'TECHNICIAN', label: 'Técnico', desc: 'Repara vehículos', icon: 'construct' },
 ];
 
 export default function RegisterScreen() {
@@ -95,7 +95,7 @@ export default function RegisterScreen() {
             placeholder="tu@correo.com"
           />
 
-          <Text style={styles.label}>Telefono</Text>
+          <Text style={styles.label}>Teléfono</Text>
           <TextInput
             style={styles.input}
             value={form.phone}
@@ -105,7 +105,7 @@ export default function RegisterScreen() {
             placeholder="300 123 4567"
           />
 
-          <Text style={styles.label}>Contrasena</Text>
+          <Text style={styles.label}>Contraseña</Text>
           <TextInput
             style={styles.input}
             value={form.password}
@@ -152,7 +152,7 @@ export default function RegisterScreen() {
 
           <View style={styles.linkRow}>
             <Text style={styles.linkLabel}>Ya tienes cuenta? </Text>
-            <Link href="/(auth)/login" style={styles.link}>Inicia sesion</Link>
+            <Link href="/(auth)/login" style={styles.link}>Inicia sesión</Link>
           </View>
         </View>
       </ScrollView>

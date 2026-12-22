@@ -42,7 +42,7 @@ interface DiagnosticsResponse {
 
 const STATUS_CONFIG: Record<string, { label: string; bg: string; color: string }> = {
   PENDING: { label: 'Pendiente', bg: colors.badgeNavy.bg, color: colors.badgeNavy.fg },
-  TAKEN: { label: 'En atencion', bg: colors.badgeAmber.bg, color: colors.badgeAmber.fg },
+  TAKEN: { label: 'En atención', bg: colors.badgeAmber.bg, color: colors.badgeAmber.fg },
   DIAGNOSED: { label: 'Diagnosticada', bg: colors.badgeGreen.bg, color: colors.badgeGreen.fg },
   EXPIRED: { label: 'Expirada', bg: colors.badgeGray.bg, color: colors.badgeGray.fg },
 };
@@ -144,13 +144,13 @@ export default function DiagnosticsList() {
           <Ionicons name="search-outline" size={64} color="#D1D5DB" />
           <Text style={styles.emptyTitle}>Sin solicitudes</Text>
           <Text style={styles.emptyText}>
-            No tienes solicitudes. Solicita un diagnostico para tu vehiculo.
+            No tienes solicitudes. Solicita un diagnóstico para tu vehículo.
           </Text>
           <TouchableOpacity
             style={styles.addButton}
             onPress={() => router.push('/diagnostics/new')}
           >
-            <Text style={styles.addButtonText}>Solicitar diagnostico</Text>
+            <Text style={styles.addButtonText}>Solicitar diagnóstico</Text>
           </TouchableOpacity>
         </View>
       </View>
