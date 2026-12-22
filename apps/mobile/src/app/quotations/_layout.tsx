@@ -13,7 +13,7 @@ export default function QuotationsLayout() {
             headerTintColor: colors.navy,
             headerTitleStyle: { fontFamily: typography.semiBold, fontSize: 16 },
             headerShadowVisible: false,
-            headerBackTitleVisible: false,
+            headerBackTitle: '',
           }}
         >
           <Stack.Screen name="index" options={{ title: 'Mis cotizaciones' }} />

@@ -42,7 +42,7 @@ export const api = {
 
     const response = await fetch(`${API_BASE}${endpoint}`, { ...options, headers });
 
-    if (response.status === 401 && retry) {
+    if (response.status === 401 && retry && token) {
       if (!isRefreshing) {
         isRefreshing = true;
         refreshPromise = tryRefreshToken();
@@ -103,7 +103,7 @@ export const api = {
       body: formData,
     });
 
-    if (response.status === 401 && retry) {
+    if (response.status === 401 && retry && token) {
       if (!isRefreshing) {
         isRefreshing = true;
         refreshPromise = tryRefreshToken();

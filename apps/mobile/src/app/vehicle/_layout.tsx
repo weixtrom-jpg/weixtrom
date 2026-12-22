@@ -13,7 +13,7 @@ export default function VehicleLayout() {
             headerTintColor: colors.navy,
             headerTitleStyle: { fontFamily: typography.semiBold, fontSize: 16 },
             headerShadowVisible: false,
-            headerBackTitleVisible: false,
+            headerBackTitle: '',
           }}
         >
           <Stack.Screen name="register" options={{ title: 'Registrar vehiculo' }} />
