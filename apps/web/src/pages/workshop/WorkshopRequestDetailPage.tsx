@@ -7,6 +7,12 @@ import { workshopNav } from '@/constants/workshop-nav';
 
 type DiagnosticStatus = 'PENDING' | 'TAKEN' | 'DIAGNOSED' | 'EXPIRED';
 
+interface DiagnosticPhoto {
+  id: string;
+  url: string;
+  type: 'PHOTO' | 'VIDEO';
+}
+
 interface OwnWorkshopResponse {
   id: string;
   proposedDate?: string;
@@ -29,6 +35,7 @@ interface DiagnosticDetail {
   clientArrived?: boolean;
   vehicle: { brand: string; model: string; year: number; plate: string };
   createdAt: string;
+  photos?: DiagnosticPhoto[];
   workshopResponses?: OwnWorkshopResponse[];
   diagnosis?: {
     findings: string;
@@ -397,6 +404,24 @@ export function WorkshopRequestDetailPage() {
                 )}
               </div>
             </Card>
+
+            {/* Fotos / video adjuntos a la solicitud */}
+            {detail.photos && detail.photos.length > 0 && (
+              <Card>
+                <h2 className="font-semibold text-text-primary mb-3">Fotos y video del cliente</h2>
+                <div className="flex flex-wrap gap-2">
+                  {detail.photos.map((p) =>
+                    p.type === 'VIDEO' ? (
+                      <video key={p.id} src={p.url} controls className="w-48 h-32 rounded-btn bg-black object-cover" />
+                    ) : (
+                      <a key={p.id} href={p.url} target="_blank" rel="noreferrer">
+                        <img src={p.url} alt="Adjunto de la solicitud" className="w-24 h-24 rounded-btn object-cover border border-surface-border" />
+                      </a>
+                    ),
+                  )}
+                </div>
+              </Card>
+            )}
 
             {actionError && (
               <Card>
