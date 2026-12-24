@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
+import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../../lib/api';
 import { useModal } from '../../contexts/ModalContext';
@@ -59,9 +60,16 @@ interface PickedMedia {
 // ---- Constants ----
 
 const DESCRIPTION_MAX_LENGTH = 200;
-const AVAILABILITY_MAX_LENGTH = 200;
 const MAX_CATEGORIES = 8;
 const MAX_PHOTOS = 5;
+
+function formatAvailabilityDate(date: Date): string {
+  return date.toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+function formatAvailabilityTime(date: Date): string {
+  return date.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', hour12: false });
+}
 
 const SERVICE_CATEGORY_LABELS: Record<string, string> = {
   COOLING_SYSTEM: 'Sistema de enfriamiento',
@@ -105,7 +113,10 @@ export default function NewDiagnostic() {
 
   const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(null);
   const [description, setDescription] = useState('');
-  const [availabilityText, setAvailabilityText] = useState('');
+  const [availabilityDate, setAvailabilityDate] = useState<Date | null>(null);
+  const [availabilityStart, setAvailabilityStart] = useState<Date | null>(null);
+  const [availabilityEnd, setAvailabilityEnd] = useState<Date | null>(null);
+  const [activePicker, setActivePicker] = useState<'date' | 'start' | 'end' | null>(null);
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [photos, setPhotos] = useState<PickedMedia[]>([]);
   const [video, setVideo] = useState<PickedMedia | null>(null);
@@ -220,6 +231,23 @@ export default function NewDiagnostic() {
     setVideo(null);
   }
 
+  function handlePickerChange(event: DateTimePickerEvent, selected: Date | undefined) {
+    const picker = activePicker;
+    setActivePicker(null);
+    if (event.type !== 'set' || !selected) return;
+
+    if (picker === 'date') setAvailabilityDate(selected);
+    if (picker === 'start') setAvailabilityStart(selected);
+    if (picker === 'end') setAvailabilityEnd(selected);
+    setErrors((prev) => ({ ...prev, availabilityText: undefined }));
+  }
+
+  function clearAvailability() {
+    setAvailabilityDate(null);
+    setAvailabilityStart(null);
+    setAvailabilityEnd(null);
+  }
+
   function validate(): boolean {
     const newErrors: FormErrors = {};
 
@@ -242,8 +270,13 @@ export default function NewDiagnostic() {
       newErrors.serviceCategories = `No puedes seleccionar más de ${MAX_CATEGORIES} categorías`;
     }
 
-    if (availabilityText.trim().length > AVAILABILITY_MAX_LENGTH) {
-      newErrors.availabilityText = `La disponibilidad no puede exceder ${AVAILABILITY_MAX_LENGTH} caracteres`;
+    const hasAnyAvailability = availabilityDate || availabilityStart || availabilityEnd;
+    if (hasAnyAvailability && !availabilityDate) {
+      newErrors.availabilityText = 'Selecciona la fecha de disponibilidad';
+    } else if (hasAnyAvailability && (!availabilityStart || !availabilityEnd)) {
+      newErrors.availabilityText = 'Selecciona la hora de inicio y de fin';
+    } else if (availabilityStart && availabilityEnd && availabilityEnd <= availabilityStart) {
+      newErrors.availabilityText = 'La hora final debe ser después de la hora inicial';
     }
 
     setErrors(newErrors);
@@ -293,11 +326,15 @@ export default function NewDiagnostic() {
 
       setUploadProgress(null);
 
+      const availabilityText = availabilityDate && availabilityStart && availabilityEnd
+        ? `${formatAvailabilityDate(availabilityDate)}, de ${formatAvailabilityTime(availabilityStart)} a ${formatAvailabilityTime(availabilityEnd)}`
+        : undefined;
+
       const created = await api.post<DiagnosticRequest>('/diagnostics', {
         vehicleId: selectedVehicleId,
         description: description.trim(),
         serviceCategories: selectedCategories,
-        ...(availabilityText.trim() && { availabilityText: availabilityText.trim() }),
+        ...(availabilityText && { availabilityText }),
         ...(photoUrls.length > 0 && { photoUrls }),
         ...(videoUrl && { videoUrl }),
       });
@@ -464,22 +501,91 @@ export default function NewDiagnostic() {
 
           {/* Availability */}
           <View style={styles.fieldGroup}>
-            <Text style={styles.label}>Disponibilidad</Text>
-            <TextInput
-              style={[styles.input, errors.availabilityText && styles.inputError]}
-              value={availabilityText}
-              onChangeText={(text) => {
-                setAvailabilityText(text);
-                if (errors.availabilityText) setErrors((prev) => ({ ...prev, availabilityText: undefined }));
-              }}
-              placeholder="Ej: Lunes a viernes de 8am a 5pm"
-              placeholderTextColor={colors.textMuted}
-              maxLength={AVAILABILITY_MAX_LENGTH}
-            />
-            <Text style={styles.charCount}>
-              {availabilityText.trim().length}/{AVAILABILITY_MAX_LENGTH}
+            <Text style={styles.label}>Disponibilidad (opcional)</Text>
+            <Text style={styles.availabilityHint}>
+              ¿Cuándo puedes llevar el vehículo? Esto ayuda al taller a cuadrar la cita.
             </Text>
+
+            <View style={styles.availabilityRow}>
+              <TouchableOpacity
+                style={[
+                  styles.availabilityButton,
+                  errors.availabilityText && !availabilityDate && styles.inputError,
+                ]}
+                onPress={() => setActivePicker('date')}
+                activeOpacity={0.7}
+              >
+                <Ionicons name="calendar-outline" size={18} color={colors.navy} />
+                <Text style={styles.availabilityButtonText}>
+                  {availabilityDate ? formatAvailabilityDate(availabilityDate) : 'Elegir fecha'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.availabilityRow}>
+              <TouchableOpacity
+                style={[
+                  styles.availabilityButton,
+                  styles.availabilityButtonHalf,
+                  errors.availabilityText && !availabilityStart && styles.inputError,
+                ]}
+                onPress={() => setActivePicker('start')}
+                activeOpacity={0.7}
+              >
+                <Ionicons name="time-outline" size={18} color={colors.navy} />
+                <Text style={styles.availabilityButtonText}>
+                  {availabilityStart ? formatAvailabilityTime(availabilityStart) : 'Desde'}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[
+                  styles.availabilityButton,
+                  styles.availabilityButtonHalf,
+                  errors.availabilityText && !availabilityEnd && styles.inputError,
+                ]}
+                onPress={() => setActivePicker('end')}
+                activeOpacity={0.7}
+              >
+                <Ionicons name="time-outline" size={18} color={colors.navy} />
+                <Text style={styles.availabilityButtonText}>
+                  {availabilityEnd ? formatAvailabilityTime(availabilityEnd) : 'Hasta'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {(availabilityDate || availabilityStart || availabilityEnd) && (
+              <TouchableOpacity style={styles.availabilityClear} onPress={clearAvailability}>
+                <Text style={styles.availabilityClearText}>Quitar disponibilidad</Text>
+              </TouchableOpacity>
+            )}
+
             {errors.availabilityText && <Text style={styles.errorText}>{errors.availabilityText}</Text>}
+
+            {activePicker === 'date' && (
+              <DateTimePicker
+                value={availabilityDate ?? new Date()}
+                mode="date"
+                display="default"
+                minimumDate={new Date()}
+                onChange={handlePickerChange}
+              />
+            )}
+            {activePicker === 'start' && (
+              <DateTimePicker
+                value={availabilityStart ?? new Date()}
+                mode="time"
+                display="default"
+                onChange={handlePickerChange}
+              />
+            )}
+            {activePicker === 'end' && (
+              <DateTimePicker
+                value={availabilityEnd ?? new Date()}
+                mode="time"
+                display="default"
+                onChange={handlePickerChange}
+              />
+            )}
           </View>
 
           {/* Photos */}
@@ -607,6 +713,48 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     marginTop: 4,
     textAlign: 'right',
+  },
+
+  // Availability
+  availabilityHint: {
+    fontFamily: typography.regular,
+    fontSize: 12,
+    color: colors.textMuted,
+    marginBottom: 10,
+  },
+  availabilityRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 8,
+  },
+  availabilityButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radii.input,
+    paddingHorizontal: 14,
+    height: sizes.inputHeight,
+  },
+  availabilityButtonHalf: {
+    flex: 1,
+  },
+  availabilityButtonText: {
+    fontFamily: typography.regular,
+    fontSize: 14,
+    color: colors.textPrimary,
+  },
+  availabilityClear: {
+    alignSelf: 'flex-start',
+    marginTop: 2,
+  },
+  availabilityClearText: {
+    fontFamily: typography.medium,
+    fontSize: 13,
+    color: colors.orange,
   },
 
   serverErrorContainer: {
